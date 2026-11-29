@@ -94,6 +94,7 @@ export default function Header({ cartCount = 0, onCartClick, onMenuClick, role, 
   async function handleLogout() {
     await supabase.auth.signOut()
     localStorage.removeItem('customer_phone')
+    localStorage.removeItem('customer_token');
     localStorage.removeItem('customer_name')
     localStorage.removeItem('customer_district')
     localStorage.removeItem('customer_upazila')

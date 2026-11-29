@@ -15,6 +15,7 @@ import FeatureBar from './components/FeatureBar';
 import MohasagorProducts from './components/MohasagorProducts';
 import MohasagorAdmin from './components/MohasagorAdmin';
 import LoginMonitor from './components/LoginMonitor';
+import EditorBox from './components/EditorBox';
 const supabase = createClient(
   'https://jthdtmqrapnfmmmeuqsw.supabase.co',
   'sb_publishable_Eoh22VBAPMLBFnhyXMkq6Q_LqIbOw6J'
@@ -580,14 +581,15 @@ const [hubPickEditor, setHubPickEditor] = useState(false);
 const [hubPages, setHubPages] = useState<any[]>([]);
 const [hubPageSearch, setHubPageSearch] = useState('');
 const [viewPage, setViewPage] = useState<{ id: string; name: string } | null>(null);
+const [viewSeller, setViewSeller] = useState(false);
 
 function openRiderPanel() {
-  setShowPanelHub(false); setShowSettings(false); setViewPage(null);
-  setAdminViewingAsRider(true); setShowAdminDrawer(true); fetchOrders();
+  setShowPanelHub(false); setShowSettings(false); setViewPage(null); setViewSeller(false);
+  setAdminViewingAsRider(true); setAdminTab('orders'); setShowAdminDrawer(true); fetchOrders();
 }
 function openSellerPanel() {
   setShowPanelHub(false); setShowSettings(false); setViewPage(null); setAdminViewingAsRider(false);
-  setAdminTab('sellers'); setShowAdminDrawer(true);
+  setViewSeller(true); setAdminTab('sellers'); setShowAdminDrawer(true);
 }
 async function openEditorPicker() {
   setHubPickEditor(true); setHubPageSearch('');
@@ -597,7 +599,7 @@ async function openEditorPicker() {
   }
 }
 function openEditorPanel(p: any) {
-  setShowPanelHub(false); setHubPickEditor(false); setShowSettings(false); setAdminViewingAsRider(false);
+  setShowPanelHub(false); setHubPickEditor(false); setShowSettings(false); setAdminViewingAsRider(false); setViewSeller(false);
   setViewPage({ id: String(p.id), name: p.name_bn || p.name });
   setAdminTab('orders'); setShowAdminDrawer(true); fetchOrders();
 }
@@ -924,6 +926,15 @@ function handleLogout() { supabase.auth.signOut({ scope: 'local' }); setRole(nul
 
     const effectiveRole = adminViewingAsRider ? 'rider' : role;
   const pendingCount = orders.filter((o: any) => o.status === 'pending').length;
+    // 👑 কোন প্যানেলে কোন ট্যাব (সব প্যানেল আলাদা)
+  const adminTabs = (() => {
+    const orders = { key: 'orders', label: '📋 Orders' };
+    if (role !== 'admin') return [orders];
+    if (adminViewingAsRider) return [orders, { key: 'riders', label: '🏍️ রাইডার ব্যবস্থাপনা' }];
+    if (viewPage) return [orders, { key: 'editors', label: '✏️ এডিটর' }];
+    if (viewSeller) return [{ key: 'sellers', label: '🏪 Sellers' }, { key: 'withdrawals', label: '💰 Withdraw' }];
+    return [orders];
+  })();
   const dateFilteredOrders = getFilteredByDate(viewPage ? orders.filter((o: any) => (o.order_items || []).some((it: any) => String(it.products?.page_id) === String(viewPage.id))) : orders).sort((a: any, b: any) => {
     const aPending = a.status === 'pending' ? 0 : 1;
     const bPending = b.status === 'pending' ? 0 : 1;
@@ -1178,7 +1189,8 @@ if (!selectedBranch) {
        hideHeader={cartOpen || orderFormOpen}
       notificationCount={pendingCount}
         onSellerClick={() => setShowSellerDrawer(true)}
-                onAdminClick={() => {
+              onAdminClick={() => {
+          setViewSeller(false); setAdminTab('orders');
           setViewPage(null); setAdminViewingAsRider(false);
           setShowAdminDrawer(true);
           if (role === 'editor') {
@@ -1454,8 +1466,8 @@ if (!selectedBranch) {
           <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)' }} onClick={() => setShowAdminDrawer(false)} />
           <div style={{ position: 'relative', marginLeft: 'auto', width: '100%', maxWidth: '380px', background: 'white', height: '100%', overflowY: 'auto', boxShadow: '-4px 0 20px rgba(0,0,0,0.15)' }}>
             <div style={{ background: PINK, color: 'white', padding: '16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <h2 style={{ fontWeight: 'bold', fontSize: '18px', margin: 0 }}>{effectiveRole === 'rider' ? '🏍️ Rider Panel' : viewPage ? `✏️ ${viewPage.name} Panel` :role === 'editor' ? `✏️ ${localStorage.getItem('editor_page_name') || 'Editor'} Panel` : role === 'admin' ? '👑 Admin Panel' : '📋 Panel'}</h2>
-            <button onClick={() => { setShowAdminDrawer(false); setAdminViewingAsRider(false); setViewPage(null); }} style={{ background: 'none', border: 'none', color: 'white', fontSize: '24px', cursor: 'pointer' }}>✕</button>
+          <h2 style={{ fontWeight: 'bold', fontSize: '18px', margin: 0 }}>{effectiveRole === 'rider' ? '🏍️ Rider Panel' : viewSeller ? '🏪 Seller Panel' : viewPage ? `✏️ ${viewPage.name} Panel` :role === 'editor' ? `✏️ ${localStorage.getItem('editor_page_name') || 'Editor'} Panel` : role === 'admin' ? '👑 Admin Panel' : '📋 Panel'}</h2>
+            <button onClick={() => {setShowAdminDrawer(false); setAdminViewingAsRider(false); setViewPage(null); setViewSeller(false); }} style={{ background: 'none', border: 'none', color: 'white', fontSize: '24px', cursor: 'pointer' }}>✕</button>
             </div>
             <div style={{ padding: '16px' }}>
                                         {(
@@ -1491,15 +1503,15 @@ if (!selectedBranch) {
               )}
             </div>
             {role === 'admin' && (
-             <div style={{ padding: '0 16px 12px', display: (adminViewingAsRider || viewPage) ? 'none' : 'block' }}>
+             <div style={{ padding: '0 16px 12px', display: (adminViewingAsRider || viewPage || viewSeller) ? 'none' : 'block' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: '#f9fafb', borderRadius: '12px', padding: '12px' }}>
                   <div><p style={{ fontSize: '14px', fontWeight: '500', color: '#374151', margin: '0 0 2px 0' }}>🖨️ Auto Print</p><p style={{ fontSize: '12px', color: '#9ca3af', margin: 0 }}>নতুন অর্ডারে অটো প্রিন্ট</p></div>
                   <button onClick={toggleAutoPrint} style={{ padding: '6px 12px', borderRadius: '8px', fontSize: '12px', fontWeight: '500', border: 'none', cursor: 'pointer', background: autoPrint ? PINK : '#e5e7eb', color: autoPrint ? 'white' : '#6b7280' }}>{autoPrint ? '✅ চালু' : '❌ বন্ধ'}</button>
                 </div>
               </div>
             )}
-            <div style={{ display: (adminViewingAsRider || viewPage) ? 'none' : 'flex', gap: '8px', padding: '0 16px 12px', overflowX: 'auto' }}>
-            {[{ key: 'orders', label: '📋 Orders' }, ...(role === 'admin' ? [{ key: 'sellers', label: '🏪 Sellers' }, { key: 'riders', label: '🏍️ Riders' }, { key: 'withdrawals', label: '💰 Withdraw' }] : [])].map(t => (
+            <div style={{ display: 'flex', gap: '8px', padding: '0 16px 12px', overflowX: 'auto' }}>
+           {adminTabs.map(t => (
   <button key={t.key} onClick={() => { setAdminTab(t.key); if (t.key === 'orders') markAllRead(); }} style={{ padding: '6px 12px', borderRadius: '8px', fontSize: '13px', fontWeight: '500', whiteSpace: 'nowrap', border: 'none', cursor: 'pointer', background: adminTab === t.key ? PINK : '#f3f4f6', color: adminTab === t.key ? 'white' : '#374151', position: 'relative' }}>
     {t.label}
     {t.key === 'orders' && pendingCount > 0 && (
@@ -1577,7 +1589,7 @@ if (!selectedBranch) {
             )}
             {adminTab === 'sellers' && role === 'admin' && <SellerManagement />}
            {adminTab === 'sellers' && role === 'admin' && <SellerManagement />}
-           {adminTab === 'riders' && role === 'admin' && <RiderManagement />}
+           {adminTab === 'riders' && role === 'admin' && <RiderManagement />}{adminTab === 'editors' && viewPage && <EditorBox page={{ id: viewPage.id, name: viewPage.name }} onClose={() => setAdminTab('orders')} />}
             {adminTab === 'withdrawals' && role === 'admin' && <WithdrawalManagement />}
           </div>
         </div>

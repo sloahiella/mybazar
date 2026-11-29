@@ -64,7 +64,7 @@ export default function OrderForm({ cart, branch, total, onSuccess, onBack }) {
   // 👑 ডেলিভারি ফ্রি কিনা (শুধু দেখানোর জন্য, চার্জ যোগ হয় না)
    const kachaTotal = cart.filter(c => c.is_kacha_bazar).reduce((a, c) => a + c.price_per_unit * c.qty, 0);
   const freeDelivery = total >= 300 && kachaTotal >= 150;
-   async function submitOrder() {
+    async function submitOrder() {
     if (submitLock) return;
     if (!form.name || !form.phone || !form.address) {
       setError('নাম, ফোন নম্বর এবং ঠিকানা আবশ্যক!');
@@ -74,7 +74,7 @@ export default function OrderForm({ cart, branch, total, onSuccess, onBack }) {
       setError('বিকাশ/নগদ এ পেমেন্ট করলে Transaction ID দিতে হবে!');
       return;
     }
-        const badPiece = cart.find(item => {
+    const badPiece = cart.find(item => {
       const u = String(item.unit || '').toLowerCase().trim();
       const isWeight = u === 'kg' || u === 'liter' || u === 'l';
       return !isWeight && !Number.isInteger(Number(item.qty));
@@ -83,75 +83,59 @@ export default function OrderForm({ cart, branch, total, onSuccess, onBack }) {
       setError(`"${badPiece.name}"-এর পরিমাণ পূর্ণসংখ্যা হতে হবে। ঝুড়িতে ঠিক করুন।`);
       return;
     }
+    const token = localStorage.getItem('customer_token');
+    if (!token) {
+      setError('নিরাপত্তার জন্য একবার লগআউট করে আবার লগইন করতে হবে।');
+      return;
+    }
+
     submitLock = true;
     setLoading(true);
     setError('');
 
-    const { data: order, error: orderError } = await supabase
-      .from('orders')
-      .insert({
-        branch_id: branch.id,
-        customer_name: form.name,
-        customer_email: form.email,
-        customer_phone: form.phone,
-        district: form.district,
-        upazila: form.upazila,
-        address: form.address,
-        vehicle_number: form.vehicle_number || null,
-        payment_method: form.payment,
-        transaction_id: form.transaction_id || null,
-        total_amount: total,
-        status: 'pending'
-      })
-      .select()
-      .single();
+    try {
+      const res = await fetch('/api/order/create', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          token,
+          branch_id: branch.id,
+          customer: {
+            name: form.name, email: form.email, phone: form.phone,
+            district: form.district, upazila: form.upazila, address: form.address,
+            vehicle_number: form.vehicle_number || '', payment: form.payment,
+            transaction_id: form.transaction_id || '',
+          },
+          cart: cart.map(i => ({ id: i.id, qty: i.qty, selectedSize: i.selectedSize || null })),
+        }),
+      });
+      const data = await res.json();
+      if (!data.ok) {
+        submitLock = false;
+        setError(data.message || 'অর্ডার করতে সমস্যা হয়েছে! আবার চেষ্টা করুন।');
+        setLoading(false);
+        return;
+      }
 
-    if (orderError) {
-      submitLock = false;
-      setError('অর্ডার করতে সমস্যা হয়েছে! আবার চেষ্টা করুন।');
+      // 👑 বিস্তারিত ঠিকানা সেভ করা হলো, পরের বার অর্ডার করার সময় auto-fill হবে
+      localStorage.setItem('customer_address', form.address);
+      localStorage.setItem('customer_vehicle', form.vehicle_number || '');
+
       setLoading(false);
-      return;
-    }
-
-    // 👑 বিস্তারিত ঠিকানা সেভ করা হলো, পরের বার অর্ডার করার সময় auto-fill হবে
-    localStorage.setItem('customer_address', form.address);
-    localStorage.setItem('customer_vehicle', form.vehicle_number || '');
-
-    const items = cart.map(item => {
-      const isMoha = typeof item.id === 'string' && item.id.startsWith('moha-');
-      return {
-        order_id: order.id,
-        product_id: isMoha ? null : item.id,
-        quantity: item.qty,
-        price: item.price_per_unit,
-        product_name: item.name || null,
-        product_image: item.image_url || null,
-        product_code: item.product_code || (isMoha ? item.id.replace('moha-', '') : null),
-        selected_size: item.selectedSize || null,
-        is_kacha_bazar: item.is_kacha_bazar || false,
-      };
-    });
-    const { error: itemsError } = await supabase.from('order_items').insert(items);
-    if (itemsError) {
-      console.error('order_items insert error:', JSON.stringify(itemsError));
-      // খালি অর্ডার যেন জমে না থাকে: অর্ডারটা বাতিল করে কাস্টমারকে জানানো
-      await supabase.from('orders').update({ status: 'cancelled' }).eq('id', order.id);
+      trackFb('Purchase', {
+        value: Math.round(Number(data.total) || total),
+        currency: 'BDT',
+        content_type: 'product',
+        content_ids: cart.map(c => String(c.id)),
+        num_items: cart.length,
+      });
       submitLock = false;
-      setError('অর্ডার সম্পূর্ণ হয়নি। আবার চেষ্টা করুন।');
+      onSuccess(data.orderId, form.phone);
+    } catch (e) {
+      submitLock = false;
+      setError('নেটওয়ার্ক সমস্যা, আবার চেষ্টা করুন');
       setLoading(false);
-      return;
     }
-
-    setLoading(false);
-    trackFb('Purchase', {
-      value: Math.round(total),
-      currency: 'BDT',
-      content_type: 'product',
-      content_ids: cart.map(c => String(c.id)),
-      num_items: cart.length,
-    });
-    submitLock = false;
-    onSuccess(order.id, form.phone);
   }
  return (
    <div style={{ minHeight: '100vh', background: PINK_LIGHT, display: 'flex', flexDirection: 'column' }}>

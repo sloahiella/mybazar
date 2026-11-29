@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { clientIp, allowed, tooMany } from '../../_lib/rateLimit';
-
+import { signCustomerToken } from '../../_lib/customerToken';
 export const runtime = 'nodejs';
 
 function getAdmin() {
@@ -40,7 +40,7 @@ export async function POST(request: Request) {
       .single();
     if (error) return NextResponse.json({ ok: false, message: 'নিবন্ধন করা যায়নি, আবার চেষ্টা করুন' }, { status: 500 });
 
-    return NextResponse.json({ ok: true, customer: data });
+        return NextResponse.json({ ok: true, customer: data, token: signCustomerToken(data.phone) });
   } catch {
     return NextResponse.json({ ok: false, message: 'কিছু একটা সমস্যা হয়েছে, আবার চেষ্টা করুন' }, { status: 500 });
   }

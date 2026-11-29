@@ -236,7 +236,8 @@ export default function CustomerAuth({ onSuccess }) {
       const data = await res.json();
       if (data.ok && data.customer) {
         const c = data.customer;
-        localStorage.setItem('customer_phone', c.phone);
+               localStorage.setItem('customer_phone', c.phone);
+        if (data.token) localStorage.setItem('customer_token', data.token);
         localStorage.setItem('customer_name', c.name);
         localStorage.setItem('customer_district', c.district || '');
         localStorage.setItem('customer_upazila', c.upazila || '');
@@ -269,7 +270,8 @@ export default function CustomerAuth({ onSuccess }) {
         setIsLogin(true);
       } else if (result.ok && result.customer) {
         const data = result.customer;
-        localStorage.setItem('customer_phone', data.phone);
+              localStorage.setItem('customer_phone', data.phone);
+        if (result.token) localStorage.setItem('customer_token', result.token);
         localStorage.setItem('customer_name', data.name);
         localStorage.setItem('customer_district', data.district);
         localStorage.setItem('customer_upazila', data.upazila);

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import crypto from 'crypto';
-
+import { signCustomerToken } from '../../_lib/customerToken';
 export const runtime = 'nodejs';
 
 function getAdmin() {
@@ -60,7 +60,7 @@ export async function POST(request: Request) {
     const { data: customer } = await admin.from('customers').select('name, phone, email, district, upazila').eq('phone', phone).maybeSingle();
     if (!customer) return NextResponse.json({ ok: false, message: 'অ্যাকাউন্ট পাওয়া যায়নি' }, { status: 404 });
 
-    return NextResponse.json({ ok: true, customer });
+       return NextResponse.json({ ok: true, customer, token: signCustomerToken(customer.phone) });
   } catch {
     return NextResponse.json({ ok: false, message: 'কিছু একটা সমস্যা হয়েছে, আবার চেষ্টা করুন' }, { status: 500 });
   }
