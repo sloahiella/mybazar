@@ -91,3 +91,21 @@ body {
   width: 100%;
   height: 100%;
 }
+/* অর্ডারের স্ট্যাটাস ড্রপডাউন: সাদা জমিনে গাঢ় লেখা, সব অপশন পরিষ্কার */
+select:has(option[value="pending"]),
+select:has(option[value="confirmed"]) {
+  background-color: #ffffff !important;
+  color: #111827 !important;
+  opacity: 1 !important;
+  color-scheme: light;
+  -webkit-text-fill-color: #111827 !important;
+}
+
+option[value="pending"],
+option[value="confirmed"],
+option[value="shipped"],
+option[value="delivered"],
+option[value="cancelled"] {
+  background-color: #ffffff !important;
+  color: #111827 !important;
+}
