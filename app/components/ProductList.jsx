@@ -283,16 +283,22 @@ function OrdersModal({ onClose, isAdmin = false }) {
     } else { fetchAllOrders(); }
   }, []);
 
-  async function fetchOrders(p) {
-    if (!p) return;
+   async function fetchOrders(p) {
     setLoading(true);
-    
-    const { data } = await supabase.from('orders').select('*, order_items(*, products(name, name_bn, unit, image_url, product_code))').eq('customer_phone', p).order('created_at', { ascending: false });
-    if (data) setOrders(data);
+    try {
+      const token = localStorage.getItem('customer_token');
+      const res = await fetch('/api/order/mine', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token }),
+      });
+      const data = await res.json();
+      if (data.ok) setOrders(data.orders || []);
+    } catch (e) {
+      console.error('orders fetch error:', e);
+    }
     setLoading(false); setSearched(true);
-    localStorage.setItem('customer_phone', p);
   }
-
   async function fetchAllOrders() {
     setLoading(true);
     const { data } = await supabase.from('orders').select('*, order_items(*, products(name, name_bn, unit, image_url, product_code))').order('created_at', { ascending: false });
@@ -1655,7 +1661,7 @@ const isMobile = useIsMobile()
           });
         });
       }
-      setProducts(allProducts);
+     
             // 👑 কেনা দাম শুধু অ্যাডমিনের সেশনে আসে (আলাদা বন্ধ টেবিল থেকে)
       if (isAdmin) {
         const [pc, mc] = await Promise.all([
@@ -1669,6 +1675,7 @@ const isMobile = useIsMobile()
           return { ...p, cost_price: c != null ? c : null };
         });
       }
+    setProducts(allProducts);
     } catch (e) {
       console.error('fetchProducts error:', e);
     }
