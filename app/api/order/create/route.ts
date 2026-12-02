@@ -65,14 +65,22 @@ export async function POST(request: Request) {
     if (mohaIds.length > 0 && branchId !== 1) return fail('এই পণ্য এই শাখায় পাওয়া যায় না');
 
     const ownRes: any = ownIds.length
-      ? await admin.from('products').select('id, name, product_code, price_per_unit, discount_percent, unit, image_url, page_id, seller_id, cost_price, is_active, branch_id').in('id', ownIds)
+      ? await admin.from('products').select('id, name, product_code,price_per_unit, discount_percent, unit, image_url, page_id, seller_id, is_active, branch_id').in('id', ownIds)
       : { data: [] };
     const mohaRes: any = mohaIds.length
       ? await admin.from('mohasagor_assignments').select('mohasagor_product_id, custom_price, discount_percent, product_data, page_id').in('mohasagor_product_id', mohaIds)
       : { data: [] };
 
     const ownMap = new Map<string, any>((ownRes.data || []).map((p: any) => [String(p.id), p]));
-    const mohaMap = new Map<string, any>((mohaRes.data || []).map((a: any) => [String(a.mohasagor_product_id), a]));
+       const mohaMap = new Map<string, any>((mohaRes.data || []).map((a: any) => [String(a.mohasagor_product_id), a]));
+
+    // কেনা দাম আলাদা শুধু-সার্ভারের টেবিল থেকে
+    const [pcRes, mcRes]: any[] = await Promise.all([
+      ownIds.length ? admin.from('product_costs').select('product_id, cost_price').in('product_id', ownIds) : Promise.resolve({ data: [] }),
+      mohaIds.length ? admin.from('mohasagor_costs').select('mohasagor_product_id, cost_price').in('mohasagor_product_id', mohaIds) : Promise.resolve({ data: [] }),
+    ]);
+    const ownCost = new Map<string, any>((pcRes.data || []).map((r: any) => [String(r.product_id), r.cost_price]));
+    const mohaCost = new Map<string, any>((mcRes.data || []).map((r: any) => [String(r.mohasagor_product_id), r.cost_price]));
 
     // কাঁচা বাজারের পেজ চেনা
     const pageIds = Array.from(new Set([...(ownRes.data || []).map((p: any) => p.page_id), ...(mohaRes.data || []).map((a: any) => a.page_id)].filter(Boolean)));
@@ -107,7 +115,7 @@ export async function POST(request: Request) {
         pimg = pd.thumbnail_img || null;
         pcode = String(pd.product_code ?? l.id.replace('moha-', ''));
         pageId = a.page_id;
-        cost = pd.sale_price;
+       cost = mohaCost.get(String(Number(l.id.replace('moha-', ''))));
       } else {
         const p = ownMap.get(String(Number(l.id)));
         if (!p || p.is_active === false) return fail('একটি পণ্য আর পাওয়া যাচ্ছে না। ঝুড়ি থেকে সরিয়ে আবার চেষ্টা করুন।');
@@ -119,7 +127,7 @@ export async function POST(request: Request) {
         pcode = p.product_code || null;
         sellerId = p.seller_id || null;
         pageId = p.page_id;
-        cost = p.cost_price;
+       cost = ownCost.get(String(p.id));
         productId = p.id;
       }
 

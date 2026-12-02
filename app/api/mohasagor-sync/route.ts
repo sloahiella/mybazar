@@ -40,6 +40,7 @@ function sanitize(v: any): any {
   return v;
 }
 
+// কেনা দাম (sale_price) এখানে নেই: ওটা আলাদা শুধু-অ্যাডমিনের টেবিলে যায়
 function snapshotOf(p: any) {
   return {
     id: p.id,
@@ -47,7 +48,6 @@ function snapshotOf(p: any) {
     product_code: p.product_code,
     category: p.category,
     price: p.price,
-    sale_price: p.sale_price,
     thumbnail_img: p.thumbnail_img,
     details: String(p.details || '').replace(/<[^>]*>/g, '').slice(0, 800),
     stock_status: p.stock_status,
@@ -83,7 +83,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ ok: false, message: 'key ভুল বা সেট করা নেই' }, { status: 401 });
   }
 
-    const supabase = getSupabase();
+  const supabase = getSupabase();
   const run = parseInt(searchParams.get('run') || '0', 10) || 0;
   const runAt = run ? new Date(run * 1000).toISOString() : new Date().toISOString();
 
@@ -99,6 +99,7 @@ export async function GET(request: Request) {
   const pageList = requested.length ? requested : Array.from({ length: CHUNK }, (_, i) => from + i);
 
   const rowsMap = new Map<string, any>();
+  const costMap = new Map<string, any>();
   const failed: number[] = [];
   let lastPage = 0;
   let reachedEnd = false;
@@ -121,6 +122,8 @@ export async function GET(request: Request) {
         data: snapshotOf(p),
         synced_at: runAt,
       }));
+      const sp = Number(p.sale_price);
+      if (Number.isFinite(sp) && sp > 0) costMap.set(String(p.id), { mohasagor_product_id: p.id, cost_price: sp });
     }
   }
 
@@ -133,7 +136,6 @@ export async function GET(request: Request) {
     const chunk = rows.slice(i, i + 200);
     const { error } = await supabase.from('mohasagor_catalog').upsert(chunk, { onConflict: 'id' });
     if (error) {
-      // একসাথে না হলে একটা একটা করে চেষ্টা, যাতে বোঝা যায় কোন পণ্যে সমস্যা
       const bad: any[] = [];
       for (const row of chunk) {
         const { error: e1 } = await supabase.from('mohasagor_catalog').upsert(row, { onConflict: 'id' });
@@ -143,6 +145,12 @@ export async function GET(request: Request) {
         return NextResponse.json({ ok: false, message: error.message, badProducts: bad.slice(0, 5), pages: pageList, failedPages: failed });
       }
     }
+  }
+
+  const costs = Array.from(costMap.values());
+  for (let i = 0; i < costs.length; i += 500) {
+    const { error } = await supabase.from('mohasagor_costs').upsert(costs.slice(i, i + 500), { onConflict: 'mohasagor_product_id' });
+    if (error) return NextResponse.json({ ok: false, message: 'কেনা দাম সেভ হয়নি: ' + error.message, pages: pageList, failedPages: failed });
   }
 
   const done = !requested.length && (reachedEnd || pageList[pageList.length - 1] >= lastPage);

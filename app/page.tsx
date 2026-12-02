@@ -860,7 +860,7 @@ useEffect(() => {
     const editorPageId = localStorage.getItem('editor_page_id');
     const currentPageId = filterPageId !== undefined ? filterPageId : localStorage.getItem('current_page_id');
        const activePageId = role === 'editor' ? (currentPageId || editorPageId) : null;
-       const { data, error: ordersError } = await supabase.from('orders').select('*, order_items(*, products(name, name_bn, unit, image_url, page_id, product_code, cost_price))').order('created_at', { ascending: false });
+       const { data, error: ordersError } = await supabase.from('orders').select('*, order_items(*, products(name, name_bn, unit, image_url, page_id, product_code))').order('created_at', { ascending: false });
         if (ordersError) console.error('fetchOrders error:', ordersError);
        if (data) {
       let filteredData = data;
@@ -943,19 +943,17 @@ function handleLogout() { supabase.auth.signOut({ scope: 'local' }); setRole(nul
 
   // 👑 রাইডারের দৈনিক হিসাব - কাঁচা বাজারের লাভ + মুদি বাজারের ডেলিভারি চার্জ
  const riderDeliveredOrders = dateFilteredOrders.filter((o: any) => o.status === 'delivered' && (!riderVehicle || o.vehicle_number === riderVehicle));
-  let riderKachaSale = 0;
-  let riderKachaCost = 0;
+   let riderKachaSale = 0;
+  let riderKachaProfit = 0;
   let riderDeliveryCharge = 0;
   riderDeliveredOrders.forEach((order: any) => {
     (order.order_items || []).forEach((item: any) => {
-      if (item.is_kacha_bazar) {
-        riderKachaSale += item.price * item.quantity;
-        riderKachaCost += (item.products?.cost_price || 0) * item.quantity;
-      }
+      if (item.is_kacha_bazar) riderKachaSale += item.price * item.quantity;
     });
+    riderKachaProfit += Number(order.kacha_profit) || 0;
     riderDeliveryCharge += order.delivery_charge || 0;
   });
-  const riderKachaProfit = riderKachaSale - riderKachaCost;
+  const riderKachaCost = riderKachaSale - riderKachaProfit;
   const riderTotalEarning = riderKachaProfit + riderDeliveryCharge;
   const activeFilteredOrders = dateFilteredOrders.filter((o: any) => o.status !== 'cancelled');
   const filteredSales = activeFilteredOrders.reduce((a: number, o: any) => a + o.total_amount, 0);

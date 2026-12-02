@@ -557,6 +557,15 @@ function ReviewImages({ productId, isAdmin }) {
 function digitsOnly(v) {
   return String(v).replace(/[০-৯]/g, d => '০১২৩৪৫৬৭৮৯'.indexOf(d)).replace(/\D/g, '');
 }
+// কেনা দাম আলাদা শুধু-অ্যাডমিনের টেবিলে সেভ (ফাঁকা হলে মুছে দেয়)
+async function saveProductCost(productId, value) {
+  const v = value === '' || value == null ? null : parseFloat(value);
+  if (v == null || Number.isNaN(v)) {
+    await supabase.from('product_costs').delete().eq('product_id', productId);
+    return;
+  }
+  await supabase.from('product_costs').upsert({ product_id: productId, cost_price: v });
+}
 function ProductDetailModal({ product, onClose, onAdd, onSelectProduct, isAdmin, onNeedLogin }) {
     const unitPrice = Number(product.discount_percent) > 0 ? Math.round(product.price_per_unit * (1 - product.discount_percent / 100)) : product.price_per_unit;
   const [qty, setQty] = useState('');
@@ -1188,7 +1197,7 @@ function EditProductModal({ product, onClose, onSave, isAdmin }) {
     }
     const finalDescription = selectedSizes.length > 0 ? `${rawDesc}\nSize: ${selectedSizes.join(', ')}` : rawDesc;
 
-    await supabase.from('products').update({ name: form.name, name_bn: form.name_bn, product_code: form.product_code, price_per_unit: parseFloat(form.price_per_unit), unit: form.unit, category: form.category, category_bn: form.category_bn, description: finalDescription, image_url: form.image_url, is_active: form.is_active, page_id: form.page_id ? parseInt(form.page_id) : null, discount_percent: toDiscountPercent(), cost_price: form.cost_price ? parseFloat(form.cost_price) : null }).eq('id', product.id);
+    await supabase.from('products').update({ name: form.name, name_bn: form.name_bn, product_code: form.product_code, price_per_unit: parseFloat(form.price_per_unit), unit: form.unit, category: form.category, category_bn: form.category_bn, description: finalDescription, image_url: form.image_url, is_active: form.is_active, page_id: form.page_id ? parseInt(form.page_id) : null, discount_percent: toDiscountPercent()}).eq('id', product.id); if (isAdmin) await saveProductCost(product.id, form.cost_price);
     if (stockQty !== '') {
       const newQty = parseFloat(stockQty);
       if (!isNaN(newQty) && newQty >= 0) {
@@ -1324,8 +1333,9 @@ function AddProductModal({ branch, defaultPage, onClose, onSave, isAdmin }) {
     setLoading(true);
     const finalDescription = selectedSizes.length > 0 ? `${form.description}\nSize: ${selectedSizes.join(', ')}` : form.description;
 
-   const { data: product, error } = await supabase.from('products').insert({ name: form.name, name_bn: form.name_bn, product_code: form.product_code, description: finalDescription, price_per_unit: parseFloat(form.price_per_unit), unit: form.unit, branch_id: branch.id, category: form.category, category_bn: form.category_bn, image_url: form.image_url, page_id: form.page_id ? parseInt(form.page_id) : null, is_active: true, discount_percent: toDiscountPercent(), cost_price: form.cost_price ? parseFloat(form.cost_price) : null }).select().single();
-    if (error) { alert('সমস্যা: ' + error.message); setLoading(false); return; }
+   const { data: product, error } = await supabase.from('products').insert({ name: form.name, name_bn: form.name_bn, product_code: form.product_code, description: finalDescription, price_per_unit: parseFloat(form.price_per_unit), unit: form.unit, branch_id: branch.id, category: form.category, category_bn: form.category_bn, image_url: form.image_url, page_id: form.page_id ? parseInt(form.page_id) : null, is_active: true, discount_percent: toDiscountPercent()}).select().single();
+       if (error) { alert('সমস্যা: ' + error.message); setLoading(false); return; }
+    if (isAdmin && form.cost_price) await saveProductCost(product.id, form.cost_price);
     if (form.stock && parseFloat(form.stock) > 0) { await supabase.from('stock').insert({ product_id: product.id, quantity: parseFloat(form.stock) }); }
     alert('পণ্য যোগ হয়েছে!');
     setLoading(false); onSave(); onClose();
@@ -1646,6 +1656,19 @@ const isMobile = useIsMobile()
         });
       }
       setProducts(allProducts);
+            // 👑 কেনা দাম শুধু অ্যাডমিনের সেশনে আসে (আলাদা বন্ধ টেবিল থেকে)
+      if (isAdmin) {
+        const [pc, mc] = await Promise.all([
+          supabase.from('product_costs').select('product_id, cost_price'),
+          supabase.from('mohasagor_costs').select('mohasagor_product_id, cost_price'),
+        ]);
+        const pcm = new Map((pc.data || []).map(r => [String(r.product_id), r.cost_price]));
+        const mcm = new Map((mc.data || []).map(r => [String(r.mohasagor_product_id), r.cost_price]));
+        allProducts = allProducts.map(p => {
+          const c = p.is_mohasagor ? mcm.get(String(p.id).replace('moha-', '')) : pcm.get(String(p.id));
+          return { ...p, cost_price: c != null ? c : null };
+        });
+      }
     } catch (e) {
       console.error('fetchProducts error:', e);
     }
