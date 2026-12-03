@@ -1912,7 +1912,7 @@ const handlePageSelect = (page) => {
   
   if (showOrder) {
     const savedPhone = localStorage.getItem('customer_phone');
-    if (!savedPhone) {
+       if (!savedPhone || !localStorage.getItem('customer_token')) {
       return <CustomerAuth onSuccess={(data) => { localStorage.setItem('customer_phone', data.phone); localStorage.setItem('customer_name', data.name); localStorage.setItem('customer_district', data.district); localStorage.setItem('customer_upazila', data.upazila); setShowOrder(true); }} />;
     }
     return <OrderForm cart={cart} branch={branch} total={total} onBack={() => setShowOrder(false)} onSuccess={(id, phone) => { setOrderId(id); setShowOrder(false); setCart([]); setShowCart(false); if (onOrderSuccess) onOrderSuccess(id, phone); }} />;

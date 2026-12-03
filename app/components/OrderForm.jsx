@@ -83,12 +83,12 @@ export default function OrderForm({ cart, branch, total, onSuccess, onBack }) {
       setError(`"${badPiece.name}"-এর পরিমাণ পূর্ণসংখ্যা হতে হবে। ঝুড়িতে ঠিক করুন।`);
       return;
     }
-    const token = localStorage.getItem('customer_token');
+       const token = localStorage.getItem('customer_token');
     if (!token) {
-      setError('নিরাপত্তার জন্য একবার লগআউট করে আবার লগইন করতে হবে।');
+      alert('নিরাপত্তার জন্য একবার কোড দিয়ে নিশ্চিত করতে হবে। "অর্ডার করুন" আবার চাপুন।');
+      onBack();
       return;
     }
-
     submitLock = true;
     setLoading(true);
     setError('');
@@ -110,6 +110,14 @@ export default function OrderForm({ cart, branch, total, onSuccess, onBack }) {
         }),
       });
       const data = await res.json();
+           if (res.status === 401) {
+        localStorage.removeItem('customer_token');
+        submitLock = false;
+        setLoading(false);
+        alert('নিরাপত্তার জন্য একবার কোড দিয়ে নিশ্চিত করতে হবে। "অর্ডার করুন" আবার চাপুন।');
+        onBack();
+        return;
+      }
       if (!data.ok) {
         submitLock = false;
         setError(data.message || 'অর্ডার করতে সমস্যা হয়েছে! আবার চেষ্টা করুন।');

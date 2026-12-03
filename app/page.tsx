@@ -860,7 +860,7 @@ useEffect(() => {
     const editorPageId = localStorage.getItem('editor_page_id');
     const currentPageId = filterPageId !== undefined ? filterPageId : localStorage.getItem('current_page_id');
        const activePageId = role === 'editor' ? (currentPageId || editorPageId) : null;
-       const { data, error: ordersError } = await supabase.from('orders').select('*, order_items(*, products(name, name_bn, unit, image_url, page_id, product_code))').order('created_at', { ascending: false });
+       const { data, error: ordersError } = await supabase.from('orders').select('*, order_items(*, products(name, name_bn, unit, image_url, page_id, product_code)), order_profits(kacha_profit)').order('created_at', { ascending: false });
         if (ordersError) console.error('fetchOrders error:', ordersError);
        if (data) {
       let filteredData = data;
@@ -950,7 +950,8 @@ function handleLogout() { supabase.auth.signOut({ scope: 'local' }); setRole(nul
     (order.order_items || []).forEach((item: any) => {
       if (item.is_kacha_bazar) riderKachaSale += item.price * item.quantity;
     });
-    riderKachaProfit += Number(order.kacha_profit) || 0;
+       const kp = Array.isArray(order.order_profits) ? order.order_profits[0]?.kacha_profit : order.order_profits?.kacha_profit;
+    riderKachaProfit += Number(kp) || 0;
     riderDeliveryCharge += order.delivery_charge || 0;
   });
   const riderKachaCost = riderKachaSale - riderKachaProfit;
