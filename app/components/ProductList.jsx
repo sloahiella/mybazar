@@ -1617,6 +1617,31 @@ const isMobile = useIsMobile()
     const q = isWeight ? qty : Math.max(1, Math.floor(Number(qty) || 1));
     return addToCart(product, q);
   }
+    // 👑 পণ্যের দাম, ছাড়, নাম, ছবি বদলালে শুধু সেই পণ্যটাই আপডেট (সাজানো বা অন্য বদলে তালিকা নড়ে না)
+  useEffect(() => {
+    const keys = ['price_per_unit', 'discount_percent', 'name', 'name_bn', 'unit', 'image_url', 'description', 'is_active'];
+    const ch = supabase
+      .channel('products-live-' + Date.now())
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'products' }, (payload) => {
+        const row = payload.new;
+        if (!row || row.id == null) return;
+        setProducts(prev => {
+          let changed = false;
+          let next = prev.map(p => {
+            if (String(p.id) !== String(row.id)) return p;
+            if (keys.every(k => p[k] === row[k])) return p;
+            changed = true;
+            const patch = {};
+            keys.forEach(k => { patch[k] = row[k]; });
+            return { ...p, ...patch };
+          });
+          if (!changed) return prev;
+          return next.filter(p => p.is_active !== false);
+        });
+      })
+      .subscribe();
+    return () => { supabase.removeChannel(ch); };
+  }, []);
    async function fetchProducts() {
     setLoading(true);
     try {
