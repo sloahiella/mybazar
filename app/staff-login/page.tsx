@@ -155,8 +155,7 @@ export default function StaffLogin() {
           {msg && <p style={{ color: '#ef4444', fontSize: '13px', margin: '0 0 8px 0' }}>{msg}</p>}
           <button onClick={submitPassword} disabled={loading} style={btn}>{loading ? 'অপেক্ষা করুন...' : 'এগিয়ে যান'}</button>
           <p style={{ textAlign: 'center', fontSize: '13px', marginTop: '12px' }}><a href="/forgot-password" style={{ color: '#db2777' }}>পাসওয়ার্ড ভুলে গেছেন?</a></p>
-          <p style={{ textAlign: 'center', fontSize: '13px', margin: 0 }}><a href="/rider/register" style={{ color: '#db2777' }}>নতুন রাইডার? রেজিস্ট্রেশন করুন</a></p>
-        </>
+      </>
       )}
 
       {step === 'code' && (
