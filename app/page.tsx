@@ -847,7 +847,7 @@ useEffect(() => {
   async function fetchOrders(filterPageId?: string) {
     const editorPageId = localStorage.getItem('editor_page_id');
     const currentPageId = filterPageId !== undefined ? filterPageId : localStorage.getItem('current_page_id');
-       const activePageId = role === 'editor' ? (currentPageId || editorPageId) : null;
+     const activePageId = null as string | null; // এডিটরের অর্ডার এখন ডাটাবেজের নিয়মেই ঠিক হয় (মহাসাগরের পণ্যসহ)
        const { data, error: ordersError } = await supabase.from('orders').select('*, order_items(*, products(name, name_bn, unit, image_url, page_id, product_code)), order_profits(kacha_profit)').order('created_at', { ascending: false });
         if (ordersError) console.error('fetchOrders error:', ordersError);
        if (data) {
@@ -871,7 +871,8 @@ useEffect(() => {
         setOrders(prev => prev.map((o: any) => o.id === id ? { ...o, status } : o));
     const updateData: any = { status };
     if (deliveryCharge !== undefined) updateData.delivery_charge = deliveryCharge;
-    await supabase.from('orders').update(updateData).eq('id', id);
+    const { error: ordErr } = await supabase.from('orders').update(updateData).eq('id', id);
+    if (ordErr) { alert('এই পরিবর্তনের অনুমতি নেই: ' + ordErr.message); fetchOrders(); return; }
    await supabase.from('notifications').update({ is_read: true }).eq('order_id', id);
     if (status === 'confirmed' && customerPhone) {
       sendWhatsAppConfirmation(customerPhone);
@@ -1453,8 +1454,8 @@ if (!selectedBranch) {
           <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)' }} onClick={() => setShowAdminDrawer(false)} />
           <div style={{ position: 'relative', marginLeft: 'auto', width: '100%', maxWidth: '380px', background: 'white', height: '100%', overflowY: 'auto', boxShadow: '-4px 0 20px rgba(0,0,0,0.15)' }}>
             <div style={{ background: PINK, color: 'white', padding: '16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <h2 style={{ fontWeight: 'bold', fontSize: '18px', margin: 0 }}>{effectiveRole === 'rider' ? '🏍️ Rider Panel' : viewSeller ? '🏪 Seller Panel' : viewPage ? `✏️ ${viewPage.name} Panel` :role === 'editor' ? `✏️ ${localStorage.getItem('editor_page_name') || 'Editor'} Panel` : role === 'admin' ? '👑 Admin Panel' : '📋 Panel'}</h2>
-            <button onClick={() => {setShowAdminDrawer(false); setAdminViewingAsRider(false); setViewPage(null); setViewSeller(false); }} style={{ background: 'none', border: 'none', color: 'white', fontSize: '24px', cursor: 'pointer' }}>✕</button>
+         <h2 style={{ fontWeight: 'bold', fontSize: '18px', margin: 0 }}>{effectiveRole === 'rider' ? '🏍️ Rider Panel' : viewSeller ? '🏪 Seller Panel' : (role === 'editor' || viewPage) ? '✏️ এডিটর প্যানেল' : role === 'admin' ? '👑 Admin Panel' : '📋 Panel'}</h2>
+           <button onClick={() => {setShowAdminDrawer(false); setAdminViewingAsRider(false); setViewPage(null); setViewSeller(false); }} style={{ background: 'none', border: 'none', color: 'white', fontSize: '24px', cursor: 'pointer' }}>✕</button>
             </div>
             <div style={{ padding: '16px' }}>
                                         {(
@@ -1546,7 +1547,7 @@ if (!selectedBranch) {
                           <option value="confirmed">Confirmed</option>
                           <option value="shipped">🚚 Shipped</option>
                           <option value="delivered">Delivered</option>
-                          {role === 'admin' && <option value="cancelled">Cancelled</option>}
+                          {role === 'admin' && <option value="cancelled" disabled={typeof window !== 'undefined' && localStorage.getItem('role') === 'editor'}>Cancelled</option>}
                         </select>
                         )}
                         {order.status === 'shipped' && (

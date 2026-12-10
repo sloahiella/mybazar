@@ -1180,18 +1180,16 @@ function EditProductModal({ product, onClose, onSave, isAdmin }) {
         // 👑 মহাসাগরের পণ্য products টেবিলে নেই, তাই দাম ও ছাড় assignments টেবিলে সেভ হবে
     if (product.is_mohasagor) {
       const mohaId = String(product.id).replace('moha-', '');
-      const upd = { discount_percent: toDiscountPercent() };
+            const initialSale = product.discount_percent > 0 ? Math.round(Number(product.price_per_unit) * (1 - Number(product.discount_percent) / 100)) : '';
+      const untouched = String(form.sale_price) === String(initialSale) && parseFloat(form.price_per_unit) === Number(product.price_per_unit);
+      const upd = { discount_percent: untouched ? (Number(product.discount_percent) || 0) : toDiscountPercent() };
       if ((parseFloat(form.price_per_unit) || 0) !== Number(product.price_per_unit)) upd.custom_price = parseFloat(form.price_per_unit) || null;
-      const { error: mErr } = await supabase.from('mohasagor_assignments').update(upd).eq('mohasagor_product_id', mohaId);
-      if (mErr) { alert('সেভ করতে সমস্যা: ' + mErr.message); setLoading(false); return; }
-      setLoading(false); onSave(); onClose();
-      return;
-    }
-        // 👑 মহাসাগরের পণ্য products টেবিলে নেই, তাই দাম ও ছাড় assignments টেবিলে সেভ হবে
-    if (product.is_mohasagor) {
-      const mohaId = String(product.id).replace('moha-', '');
-      const upd = { discount_percent: toDiscountPercent() };
-      if ((parseFloat(form.price_per_unit) || 0) !== Number(product.price_per_unit)) upd.custom_price = parseFloat(form.price_per_unit) || null;
+          if (localStorage.getItem('role') === 'editor') {
+        const oldEff = Number(product.price_per_unit) * (1 - (Number(product.discount_percent) || 0) / 100);
+        const newBase = upd.custom_price != null ? upd.custom_price : Number(product.price_per_unit);
+        const newEff = newBase * (1 - (upd.discount_percent || 0) / 100);
+        if (newEff < oldEff - 0.0001) { alert('এডিটর দাম কমাতে বা ছাড় বাড়াতে পারবে না। শুধু বাড়াতে পারবে।'); setLoading(false); return; }
+      }
       const { error: mErr } = await supabase.from('mohasagor_assignments').update(upd).eq('mohasagor_product_id', mohaId);
       if (mErr) { alert('সেভ করতে সমস্যা: ' + mErr.message); setLoading(false); return; }
       setLoading(false); onSave(); onClose();
@@ -1203,7 +1201,15 @@ function EditProductModal({ product, onClose, onSave, isAdmin }) {
     }
     const finalDescription = selectedSizes.length > 0 ? `${rawDesc}\nSize: ${selectedSizes.join(', ')}` : rawDesc;
 
-    await supabase.from('products').update({ name: form.name, name_bn: form.name_bn, product_code: form.product_code, price_per_unit: parseFloat(form.price_per_unit), unit: form.unit, category: form.category, category_bn: form.category_bn, description: finalDescription, image_url: form.image_url, is_active: form.is_active, page_id: form.page_id ? parseInt(form.page_id) : null, discount_percent: toDiscountPercent()}).eq('id', product.id); if (isAdmin) await saveProductCost(product.id, form.cost_price);
+    const initialSale = product.discount_percent > 0 ? Math.round(Number(product.price_per_unit) * (1 - Number(product.discount_percent) / 100)) : '';
+    const untouched = String(form.sale_price) === String(initialSale) && parseFloat(form.price_per_unit) === Number(product.price_per_unit);
+    const newPct = untouched ? (Number(product.discount_percent) || 0) : toDiscountPercent();
+    if (localStorage.getItem('role') === 'editor') {
+      const effNew = (parseFloat(form.price_per_unit) || 0) * (1 - newPct / 100);
+      const effOld = Number(product.price_per_unit) * (1 - (Number(product.discount_percent) || 0) / 100);
+      if (effNew < effOld - 0.0001) { alert('এডিটর দাম কমাতে বা ছাড় বাড়াতে পারবে না। শুধু বাড়াতে পারবে।'); setLoading(false); return; }
+    }
+    const { error: upErr } = await supabase.from('products').update({ name: form.name, name_bn: form.name_bn, product_code: form.product_code, price_per_unit: parseFloat(form.price_per_unit), unit: form.unit, category: form.category, category_bn: form.category_bn, description: finalDescription, image_url: form.image_url, is_active: form.is_active, page_id: form.page_id ? parseInt(form.page_id) : null, discount_percent: newPct}).eq('id', product.id); if (upErr) { alert('সেভ হয়নি: ' + (upErr.message || 'অনুমতি নেই')); setLoading(false); return; } if (isAdmin) await saveProductCost(product.id, form.cost_price);
     if (stockQty !== '') {
       const newQty = parseFloat(stockQty);
       if (!isNaN(newQty) && newQty >= 0) {
@@ -1283,7 +1289,7 @@ function EditProductModal({ product, onClose, onSave, isAdmin }) {
         </div>
         <div style={{ display: 'flex', gap: '8px', padding: '16px', borderTop: '1px solid #e5e7eb' }}>
           <button onClick={save} disabled={loading || uploading} style={{ background: '#db2777', color: 'white', border: 'none', borderRadius: '12px', padding: '12px', flex: 1, fontSize: '16px', fontWeight: 'bold', cursor: 'pointer', opacity: (loading || uploading) ? 0.5 : 1 }}>{loading ? 'সেভ হচ্ছে...' : 'সেভ করুন'}</button>
-          <button onClick={async () => { if (!confirm('পণ্য মুছে দেবেন?')) return; await supabase.from('stock').delete().eq('product_id', product.id); await supabase.from('product_images').delete().eq('product_id', product.id); await supabase.from('products').delete().eq('id', product.id); onSave(); onClose(); }} style={{ background: '#ef4444', color: 'white', border: 'none', borderRadius: '12px', padding: '12px 16px', fontSize: '16px', cursor: 'pointer' }}>🗑️</button>
+          <button onClick={async () => { if (!confirm('পণ্য মুছে দেবেন?')) return; if (localStorage.getItem('role') === 'editor') { alert('এডিটর পণ্য মুছতে পারে না। শুধু অ্যাডমিন পারে।'); return; } await supabase.from('stock').delete().eq('product_id', product.id); await supabase.from('product_images').delete().eq('product_id', product.id); await supabase.from('products').delete().eq('id', product.id); onSave(); onClose(); }} style={{ background: '#ef4444', color: 'white', border: 'none', borderRadius: '12px', padding: '12px 16px', fontSize: '16px', cursor: 'pointer' }}>🗑️</button>
           <button onClick={onClose} style={{ background: '#e5e7eb', color: '#374151', border: 'none', borderRadius: '12px', padding: '12px 20px', fontSize: '16px', cursor: 'pointer' }}>বাতিল</button>
         </div>
       </div>
