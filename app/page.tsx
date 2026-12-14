@@ -16,6 +16,7 @@ import MohasagorProducts from './components/MohasagorProducts';
 import MohasagorAdmin from './components/MohasagorAdmin';
 import LoginMonitor from './components/LoginMonitor';
 import EditorBox from './components/EditorBox';
+import SellerAdmin from './components/SellerAdmin'
 const supabase = createClient(
   'https://jthdtmqrapnfmmmeuqsw.supabase.co',
   'sb_publishable_Eoh22VBAPMLBFnhyXMkq6Q_LqIbOw6J'
@@ -1579,7 +1580,7 @@ if (!selectedBranch) {
               </div>
             )}
             {adminTab === 'sellers' && role === 'admin' && <SellerManagement />}
-           {adminTab === 'sellers' && role === 'admin' && <SellerManagement />}
+           {adminTab === 'sellers' && role === 'admin' && (<><SellerAdmin /><SellerManagement /></>)}
            {adminTab === 'riders' && role === 'admin' && <RiderManagement />}{adminTab === 'editors' && viewPage && <EditorBox page={{ id: viewPage.id, name: viewPage.name }} onClose={() => setAdminTab('orders')} />}
             {adminTab === 'withdrawals' && role === 'admin' && <WithdrawalManagement />}
           </div>

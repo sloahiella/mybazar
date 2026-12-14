@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabaseClient'
 import { sendStaffCode, verifyStaffCode } from '@/lib/staffCode'
-
+import SellerAdmin from './components/SellerAdmin'
 type RoleInfo = { key: 'admin' | 'rider' | 'seller' | 'editor'; icon: string; label: string; rider?: any; editor?: { pageId: number; pageName: string } }
 
 export default function StaffLogin() {
@@ -37,10 +37,10 @@ export default function StaffLogin() {
       else note = rider.is_blocked ? 'আপনার রাইডার অ্যাকাউন্ট ব্লক করা আছে।' : 'আপনার রাইডার আবেদন এখনো অনুমোদন হয়নি।'
     }
 
-    const { data: seller } = await supabase.from('sellers').select('id, is_approved').eq('profile_id', userId).limit(1)
+    const { data: seller } = await supabase.from('sellers').select('id, is_approved, is_blocked').eq('profile_id', userId).limit(1)
     if (seller && seller.length > 0) {
       if (seller[0].is_approved) found.push({ key: 'seller', icon: '🏪', label: 'সেলার প্যানেল' })
-      else note = 'আপনার সেলার আবেদন এখনো অনুমোদন হয়নি।'
+    else note = seller[0].is_blocked ? 'আপনার সেলার অ্যাকাউন্ট ব্লক করা আছে।' : 'আপনার সেলার আবেদন এখনো অনুমোদন হয়নি।'
     }
 
     const { data: eds } = await supabase.from('page_editors').select('page_id, is_blocked').eq('user_id', userId)

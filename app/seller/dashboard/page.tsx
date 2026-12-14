@@ -24,7 +24,7 @@ export default function SellerDashboard() {
       .eq('profile_id', user.id)
       .single()
 
-    if (!data) { router.push('/seller/register'); return }
+   if (!data) { router.push('/staff-login'); return }
     setSeller(data)
     fetchNotifications(data.id)
 
