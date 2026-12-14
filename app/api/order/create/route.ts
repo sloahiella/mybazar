@@ -173,6 +173,8 @@ export async function POST(request: Request) {
         const nm = m.split('OUT_OF_STOCK:')[1]?.trim() || 'একটি পণ্য';
         return fail(`দুঃখিত, "${nm}"-এর স্টক যথেষ্ট নেই। পরিমাণ কমিয়ে বা ঝুড়ি ঠিক করে আবার চেষ্টা করুন।`, 409);
       }
+      if (m.includes('VEHICLE_REQUIRED')) return fail('গাড়ির নম্বর বাছাই করতে হবে।', 400);
+      if (m.includes('VEHICLE_INVALID')) return fail('এই গাড়ির নম্বরে কোনো চালু রাইডার নেই। নম্বরটা আবার দেখে ঠিকভাবে লিখুন।', 400);
       console.error('create_order_atomic error:', m);
       return fail('অর্ডার করতে সমস্যা হয়েছে! আবার চেষ্টা করুন।', 500);
     }

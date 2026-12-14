@@ -753,7 +753,7 @@ useEffect(() => {
   }, [role]);
     // 👑 রিয়েল-টাইম: নতুন অর্ডার, স্ট্যাটাস বদল ও আইটেম যোগ হলে তালিকা ও ব্যাজ নিজে আপডেট হবে
   useEffect(() => {
-    if (role !== 'admin' && role !== 'editor') return;
+       if (role !== 'admin' && role !== 'editor' && role !== 'rider') return;
     let timer: any = null;
     let poll: any = null;
     let channel: any = null;
@@ -849,7 +849,7 @@ useEffect(() => {
     const currentPageId = filterPageId !== undefined ? filterPageId : localStorage.getItem('current_page_id');
      const activePageId = null as string | null; // এডিটরের অর্ডার এখন ডাটাবেজের নিয়মেই ঠিক হয় (মহাসাগরের পণ্যসহ)
        const { data, error: ordersError } = await supabase.from('orders').select('*, order_items(*, products(name, name_bn, unit, image_url, page_id, product_code)), order_profits(kacha_profit)').order('created_at', { ascending: false });
-        if (ordersError) console.error('fetchOrders error:', ordersError);
+       if (ordersError) console.error('fetchOrders error:', ordersError.message, '| code:', ordersError.code, '| details:', ordersError.details, '| hint:', ordersError.hint);
        if (data) {
       let filteredData = data;
       if (activePageId) { filteredData = data.filter((o: any) => o.order_items?.some((item: any) => { const productPageId = item.products?.page_id; if (!productPageId && !activePageId) return true; return String(productPageId) === String(activePageId); })); }
@@ -1511,8 +1511,8 @@ if (!selectedBranch) {
             </div>
             {adminTab === 'orders' && (
               <div style={{ padding: '0 16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-         {(effectiveRole === 'rider' ? dateFilteredOrders.filter((o: any) => (o.status === 'confirmed' || o.status === 'delivered') && (!riderVehicle || o.vehicle_number === riderVehicle)).sort((a: any, b: any) => (a.status === 'delivered' ? 1 : 0) - (b.status === 'delivered' ? 1 : 0)) : dateFilteredOrders).length === 0 && <p style={{ textAlign: 'center', color: '#9ca3af', padding: '32px 0' }}>কোনো অর্ডার নেই</p>}
-{(effectiveRole === 'rider' ? dateFilteredOrders.filter((o: any) => (o.status === 'confirmed' || o.status === 'delivered') && (!riderVehicle || o.vehicle_number === riderVehicle)).sort((a: any, b: any) => (a.status === 'delivered' ? 1 : 0) - (b.status === 'delivered' ? 1 : 0)) : dateFilteredOrders).map((order: any) => (
+         {(effectiveRole === 'rider' ? dateFilteredOrders.filter((o: any) => (o.status === 'pending' || o.status === 'confirmed' || o.status === 'delivered') && (!riderVehicle || o.vehicle_number === riderVehicle)).sort((a: any, b: any) => (a.status === 'delivered' ? 1 : 0) - (b.status === 'delivered' ? 1 : 0)) : dateFilteredOrders).length === 0 && <p style={{ textAlign: 'center', color: '#9ca3af', padding: '32px 0' }}>কোনো অর্ডার নেই</p>}
+{(effectiveRole === 'rider' ? dateFilteredOrders.filter((o: any) => (o.status === 'pending' || o.status === 'confirmed' || o.status === 'delivered') && (!riderVehicle || o.vehicle_number === riderVehicle)).sort((a: any, b: any) => (a.status === 'delivered' ? 1 : 0) - (b.status === 'delivered' ? 1 : 0)) : dateFilteredOrders).map((order: any) => (
      <div key={order.id} onDoubleClick={() => setSelectedOrder(order)} style={{ background: 'white', border: '1px solid #e5e7eb', borderRadius: '12px', padding: '12px', cursor: 'pointer', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                       <div>
@@ -1524,8 +1524,11 @@ if (!selectedBranch) {
                       </div>
                       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '4px' }}>
                         <p style={{ fontWeight: 'bold', color: PINK, margin: 0 }}>{order.total_amount} Tk</p>
-                                               {effectiveRole === 'rider' ? (
-                          order.status === 'delivered' ? (
+                         {effectiveRole === 'rider' && order.status === 'confirmed' && (
+  <button onClick={e => { e.stopPropagation(); if (confirm('অর্ডারটা আবার পেন্ডিংয়ে ফিরিয়ে নেবেন?')) updateOrderStatus(order.id, 'pending'); }} style={{ background: '#f59e0b', color: 'white', border: 'none', borderRadius: '8px', padding: '6px 12px', fontSize: '12px', fontWeight: 'bold', cursor: 'pointer', marginRight: '6px' }}>↩️ পেন্ডিং</button>)}                      
+                        {effectiveRole === 'rider' ? (
+                          order.status === 'pending' ? (
+  <button onClick={e => { e.stopPropagation(); updateOrderStatus(order.id, 'confirmed'); }} style={{ background: '#16a34a', color: 'white', border: 'none', borderRadius: '8px', padding: '6px 12px', fontSize: '12px', fontWeight: 'bold', cursor: 'pointer' }}>✅ কনফার্ম করুন</button>) : order.status === 'delivered' ? (
                             <span style={{ background: '#dcfce7', color: '#15803d', borderRadius: '8px', padding: '6px 12px', fontSize: '12px', fontWeight: 'bold' }}>✅ ডেলিভারি হয়েছে</span>
                           ) : (
                             <button onClick={e => {

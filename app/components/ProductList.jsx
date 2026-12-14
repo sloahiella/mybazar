@@ -980,7 +980,7 @@ const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const isLiter = u === 'liter' || u === 'l';
   const isPiece = !isKg && !isLiter;
     const unitPrice = Number(product.discount_percent) > 0 ? Math.round(product.price_per_unit * (1 - product.discount_percent / 100)) : product.price_per_unit;
-  const canEdit = isAdmin || (isEditor && String(product.page_id) === String(editorPageId)) || (isSeller && String(product.seller_id) === String(sellerId));
+ const canEdit = isAdmin || isEditor || (isSeller && String(product.seller_id) === String(sellerId));
   const allValidSizes = ['S', 'M', 'L', 'XL', 'XXL', 'Free Size'];
   const descriptionSizes = product.description && product.description.includes('Size:')
     ? product.description.split('Size:')[1].split('\n')[0].split(',').map(s => s.trim()).filter(size => allValidSizes.includes(size))
@@ -1623,9 +1623,16 @@ const isMobile = useIsMobile()
     const q = isWeight ? qty : Math.max(1, Math.floor(Number(qty) || 1));
     return addToCart(product, q);
   }
-    // 👑 পণ্যের দাম, ছাড়, নাম, ছবি বদলালে শুধু সেই পণ্যটাই আপডেট (সাজানো বা অন্য বদলে তালিকা নড়ে না)
+     // 👑 পণ্যের পরিবর্তন রিফ্রেশ ছাড়া: বদল হলে শুধু সেই পণ্য, নতুন পণ্য যোগ হলে তালিকা নতুন করে আনা, মোছা হলে সরিয়ে ফেলা
+  const fetchRef = useRef(null);
+  fetchRef.current = fetchProducts;
   useEffect(() => {
     const keys = ['price_per_unit', 'discount_percent', 'name', 'name_bn', 'unit', 'image_url', 'description', 'is_active'];
+    let timer = null;
+    const refetchSoon = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => { if (fetchRef.current) fetchRef.current(); }, 1200);
+    };
     const ch = supabase
       .channel('products-live-' + Date.now())
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'products' }, (payload) => {
@@ -1633,7 +1640,7 @@ const isMobile = useIsMobile()
         if (!row || row.id == null) return;
         setProducts(prev => {
           let changed = false;
-          let next = prev.map(p => {
+          const next = prev.map(p => {
             if (String(p.id) !== String(row.id)) return p;
             if (keys.every(k => p[k] === row[k])) return p;
             changed = true;
@@ -1645,8 +1652,14 @@ const isMobile = useIsMobile()
           return next.filter(p => p.is_active !== false);
         });
       })
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'products' }, () => refetchSoon())
+      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'products' }, (payload) => {
+        const id = payload.old && payload.old.id;
+        if (id == null) return;
+        setProducts(prev => prev.filter(p => String(p.id) !== String(id)));
+      })
       .subscribe();
-    return () => { supabase.removeChannel(ch); };
+    return () => { clearTimeout(timer); supabase.removeChannel(ch); };
   }, []);
    async function fetchProducts() {
     setLoading(true);

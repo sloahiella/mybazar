@@ -43,7 +43,16 @@ export default function OrderForm({ cart, branch, total, onSuccess, onBack }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [bkashNumber, setBkashNumber] = useState(ADMIN_BKASH);
-  const [nagadNumber, setNagadNumber] = useState(ADMIN_NAGAD);
+    const [nagadNumber, setNagadNumber] = useState(ADMIN_NAGAD);
+  const [vehicles, setVehicles] = useState([]);
+  useEffect(() => {
+    supabase.rpc('get_active_vehicles').then(({ data }) => {
+      const list = (data || []).map(r => r.vehicle_number);
+      setVehicles(list);
+      // ব্রাউজারে জমা থাকা পুরনো বা ভুল নম্বর বাদ
+      setForm(f => (f.vehicle_number && !list.includes(f.vehicle_number) ? { ...f, vehicle_number: '' } : f));
+    });
+  }, []);
 
   useEffect(() => {
     fetchPaymentNumbers();
@@ -66,6 +75,10 @@ export default function OrderForm({ cart, branch, total, onSuccess, onBack }) {
   const freeDelivery = total >= 300 && kachaTotal >= 150;
     async function submitOrder() {
     if (submitLock) return;
+    if (String(branch.name || '').toLowerCase().includes('lalmohan') && !form.vehicle_number) {
+      setError('গাড়ির নম্বর বাছাই করুন!');
+      return;
+    }
     if (!form.name || !form.phone || !form.address) {
       setError('নাম, ফোন নম্বর এবং ঠিকানা আবশ্যক!');
       return;
@@ -190,15 +203,14 @@ export default function OrderForm({ cart, branch, total, onSuccess, onBack }) {
                 placeholder="গ্রাম/মহল্লা, বাড়ির নাম/নম্বর"
                 rows={2}
                 style={{ ...inputStyle, resize: 'none' }} />
+         </div>
+         <div style={{ display: String(branch.name || '').toLowerCase().includes('lalmohan') ? 'block' : 'none' }}>
+           <label style={{ fontSize: '12px', color: '#6b7280', fontWeight: '500' }}>গাড়ির নম্বর *</label>
+          <input name="vehicle_number" value={form.vehicle_number} onChange={handle}
+                placeholder="যেমন: 1"
+                autoComplete="off"
+                style={{ ...inputStyle, background: 'white' }} />
             </div>
-                        {branch?.name === 'lalmohan' && (
-            <div>
-            <label style={{ fontSize: '12px', color: '#6b7280', fontWeight: '500' }}>গাড়ি নম্বর (ঐচ্ছিক)</label>
-              <input name="vehicle_number" value={form.vehicle_number} onChange={handle}
-                placeholder="আপনার এলাকার গাড়ি নম্বর লিখুন"
-                style={inputStyle} />
-            </div>
-            )}
           </div>
         </div>
 

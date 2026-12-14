@@ -3,7 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 // @ts-ignore
 import "./globals.css";
 import Script from "next/script";
-
+import NoWheelNumber from './components/NoWheelNumber'
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -158,7 +158,7 @@ export default function RootLayout({
         </Script>
       </head>
       <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
-    
+    <NoWheelNumber />
         {children}
       </body>
     </html>
