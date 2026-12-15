@@ -27,26 +27,58 @@ function isOfficeOpen() {
   const totalMinutes = now.getHours() * 60 + now.getMinutes();
  return totalMinutes >= 300 && totalMinutes <= 1440;
 }
-
 function StarRating({ productId, isAdmin }) {
-  const [rating, setRating] = useState(0);
-  useEffect(() => {
-    supabase.from('products').select('rating').eq('id', productId).single().then(({ data }) => {
-      if (data?.rating) setRating(data.rating);
-    });
-  }, [productId]);
-  async function handleRate(val) {
-    if (!isAdmin) return;
-    setRating(val);
-    await supabase.from('products').update({ rating: val }).eq('id', productId);
+  const pid = String(productId);
+  const [stat, setStat] = useState({ avg: 0, votes: 0 });
+  const [busy, setBusy] = useState(false);
+
+  async function load() {
+    const { data } = await supabase.from('product_rating_stats').select('avg_rating, votes').eq('product_id', pid).maybeSingle();
+    setStat({ avg: Number(data?.avg_rating) || 0, votes: data?.votes || 0 });
   }
+
+  useEffect(() => {
+    load();
+    const ch = supabase
+      .channel('rating-' + pid + '-' + Date.now())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'product_rating_stats', filter: `product_id=eq.${pid}` }, () => load())
+      .subscribe();
+    return () => { supabase.removeChannel(ch); };
+  }, [pid]);
+
+  async function handleRate(val) {
+    if (busy) return;
+    const headers = { 'Content-Type': 'application/json' };
+    const body = { productId: pid, rating: val };
+    if (isAdmin) {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session?.access_token) headers.Authorization = `Bearer ${session.access_token}`;
+    } else {
+      const token = localStorage.getItem('customer_token');
+      if (!token) { alert('রেটিং দিতে আগে লগইন করুন।'); return; }
+      body.token = token;
+    }
+    setBusy(true);
+    try {
+      const res = await fetch('/api/rating', { method: 'POST', headers, body: JSON.stringify(body) });
+      const data = await res.json();
+      if (!data.ok) alert(data.message || 'রেটিং দেওয়া যায়নি');
+      else setStat({ avg: Number(data.avg) || 0, votes: data.votes || 0 });
+    } catch (e) {
+      alert('নেটওয়ার্ক সমস্যা, আবার চেষ্টা করুন');
+    }
+    setBusy(false);
+  }
+
+  const shown = Math.round(stat.avg);
   return (
-    <div style={{ display: 'flex', gap: '2px' }}>
-      {[1,2,3,4,5].map(i => (
-        <span key={i} onClick={() => handleRate(i)} style={{ fontSize: '22px', color: '#db2777', cursor: isAdmin ? 'pointer' : 'default' }}>
-          {i <= rating ? '★' : '☆'}
+    <div style={{ display: 'flex', gap: '2px', alignItems: 'center', opacity: busy ? 0.6 : 1 }}>
+      {[1, 2, 3, 4, 5].map(i => (
+        <span key={i} onClick={() => handleRate(i)} title="রেটিং দিতে ক্লিক করুন" style={{ fontSize: '22px', color: '#db2777', cursor: 'pointer' }}>
+          {i <= shown ? '★' : '☆'}
         </span>
       ))}
+      {stat.votes > 0 && <span style={{ fontSize: '12px', color: '#6b7280', marginLeft: '4px' }}>{stat.avg.toFixed(1)} ({stat.votes})</span>}
     </div>
   );
 }
@@ -671,12 +703,7 @@ function ProductDetailModal({ product, onClose, onAdd, onSelectProduct, isAdmin,
       }
 
           // 👑 কাস্টমারের জন্য স্টক আউট পণ্য লুকানো হলো, শুধু এডমিন সব দেখবে
-      const visibleRelated = isAdmin ? combined : combined.filter(p => (p.stock?.[0]?.quantity || 0) > 0);
       setRelatedProducts(visibleRelated);
-    }
-    async function fetchReviews() {
-      const { data } = await supabase.from('reviews').select('*').eq('product_id', product.id).order('created_at', { ascending: false });
-      if (data) setReviews(data);
     }
     async function fetchSpec() {
       const { data } = await supabase.from('products').select('specifications').eq('id', product.id).single();
@@ -700,22 +727,50 @@ function ProductDetailModal({ product, onClose, onAdd, onSelectProduct, isAdmin,
     return q;
   };
 
+  async function fetchReviews() {
+    const { data } = await supabase.from('reviews_public').select('*').eq('product_id', product.id).order('created_at', { ascending: false });
+    if (data) setReviews(data);
+  }
+
   async function submitReview() {
     if (!reviewText.trim()) return;
-    const phone = localStorage.getItem('customer_phone') || 'anonymous';
-    const name = localStorage.getItem('customer_name') || 'কাস্টমার';
-    await supabase.from('reviews').insert({ product_id: product.id, customer_phone: phone, customer_name: name, review: reviewText });
+    const token = localStorage.getItem('customer_token');
+    if (!token) { alert('রিভিউ দিতে আগে লগইন করুন।'); return; }
+    try {
+      const res = await fetch('/api/review', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'add', token, productId: String(product.id), text: reviewText }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!data.ok) { alert(data.message || 'রিভিউ পাঠানো যায়নি'); return; }
+    } catch (e) {
+      alert('নেটওয়ার্ক সমস্যা, আবার চেষ্টা করুন');
+      return;
+    }
     setReviewText('');
-    const { data } = await supabase.from('reviews').select('*').eq('product_id', product.id).order('created_at', { ascending: false });
-    if (data) setReviews(data);
+    fetchReviews();
   }
 
   async function deleteReview(id) {
     if (!confirm('এই রিভিউ মুছে দেবেন?')) return;
-    await supabase.from('reviews').delete().eq('id', id);
+    const headers = { 'Content-Type': 'application/json' };
+    const { data: { session } } = await supabase.auth.getSession();
+    if (session?.access_token) headers.Authorization = `Bearer ${session.access_token}`;
+    try {
+      const res = await fetch('/api/review', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ action: 'delete', id, token: localStorage.getItem('customer_token') || '' }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!data.ok) { alert(data.message || 'মোছা যায়নি'); return; }
+    } catch (e) {
+      alert('নেটওয়ার্ক সমস্যা, আবার চেষ্টা করুন');
+      return;
+    }
     setReviews(reviews.filter(r => r.id !== id));
   }
-
   async function saveSpec() {
     await supabase.from('products').update({ specifications: newSpec }).eq('id', product.id);
     setSpecifications(newSpec);

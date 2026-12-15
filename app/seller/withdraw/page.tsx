@@ -50,31 +50,57 @@ export default function SellerWithdraw() {
     if (reqData) setRequests(reqData)
     setLoading(false)
   }
-
   async function handleSubmit(e: any) {
     e.preventDefault()
-    if (!form.amount || !form.account_number) {
+    if (submitting) return
+    const amount = parseFloat(form.amount)
+    if (!amount || !form.account_number) {
       alert('সব তথ্য দিন!')
       return
     }
-    if (parseFloat(form.amount) > (wallet?.available_balance || 0)) {
+    if (amount <= 0) {
+      alert('পরিমাণ শূন্যের বেশি হতে হবে!')
+      return
+    }
+    if (amount > (wallet?.available_balance || 0)) {
       alert('উত্তোলনযোগ্য ব্যালেন্সের বেশি তোলা যাবে না!')
       return
     }
+    if (!seller?.id) {
+      alert('সেলারের তথ্য পাওয়া যায়নি। পাতা রিফ্রেশ করে আবার চেষ্টা করুন।')
+      return
+    }
+
     setSubmitting(true)
-    await supabase.from('withdrawal_requests').insert({
+    const { error } = await supabase.from('withdrawal_requests').insert({
       seller_id: seller.id,
-      amount: parseFloat(form.amount),
+      amount,
       method: form.method,
       account_number: form.account_number,
       status: 'pending',
     })
+
+    if (error) {
+      const m = String(error.message || '')
+      if (m.includes('ব্যালেন্স যথেষ্ট নয়')) {
+        alert('ব্যালেন্স যথেষ্ট নয়। পাতা নতুন করে লোড হয়েছে, আবার দেখে চেষ্টা করুন।')
+      } else if (m.includes('শূন্যের বেশি')) {
+        alert('পরিমাণ শূন্যের বেশি হতে হবে!')
+      } else if (m.toLowerCase().includes('row-level security')) {
+        alert('অনুমতি নেই। আপনার সেলার অ্যাকাউন্ট ব্লক বা অনুমোদনের অপেক্ষায় থাকতে পারে, অথবা আবার লগইন করুন।')
+      } else {
+        alert('রিকোয়েস্ট পাঠানো যায়নি: ' + m)
+      }
+      await init()
+      setSubmitting(false)
+      return
+    }
+
     alert('উত্তোলন রিকোয়েস্ট পাঠানো হয়েছে! Admin অ্যাপ্রুভ করলে টাকা পাবেন।')
     setForm({ amount: '', method: 'bkash', account_number: '' })
-    init()
+    await init()
     setSubmitting(false)
   }
-
   const inp: any = { border: '2px solid #aaa', padding: '10px', borderRadius: '6px', fontSize: '15px', color: '#111', background: '#f9f9f9', width: '100%', boxSizing: 'border-box' }
 
   if (loading) return <p style={{textAlign:'center', marginTop:'40px'}}>লোড হচ্ছে...</p>

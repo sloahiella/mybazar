@@ -497,9 +497,16 @@ function WithdrawalManagement() {
     const { data } = await supabase.from('withdrawal_requests').select('*, sellers(shop_name)').order('created_at', { ascending: false })
     if (data) setRequests(data)
   }
-  async function approve(id: string) { await supabase.from('withdrawal_requests').update({ status: 'completed' }).eq('id', id); fetchRequests() }
-  async function reject(id: string) { await supabase.from('withdrawal_requests').update({ status: 'rejected' }).eq('id', id); fetchRequests() }
-
+   async function approve(id: string) {
+    const { error } = await supabase.from('withdrawal_requests').update({ status: 'completed' }).eq('id', id)
+    if (error) alert('অনুমোদন হয়নি: ' + error.message)
+    fetchRequests()
+  }
+  async function reject(id: string) {
+    const { error } = await supabase.from('withdrawal_requests').update({ status: 'rejected' }).eq('id', id)
+    if (error) alert('বাতিল হয়নি: ' + error.message)
+    fetchRequests()
+  }
   return (
     <div style={{ padding: '0 16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
       {requests.length === 0 && <p style={{ textAlign: 'center', color: '#9ca3af', padding: '32px 0' }}>কোনো রিকোয়েস্ট নেই</p>}
@@ -1579,7 +1586,6 @@ if (!selectedBranch) {
                 ))}
               </div>
             )}
-            {adminTab === 'sellers' && role === 'admin' && <SellerManagement />}
            {adminTab === 'sellers' && role === 'admin' && (<><SellerAdmin /><SellerManagement /></>)}
            {adminTab === 'riders' && role === 'admin' && <RiderManagement />}{adminTab === 'editors' && viewPage && <EditorBox page={{ id: viewPage.id, name: viewPage.name }} onClose={() => setAdminTab('orders')} />}
             {adminTab === 'withdrawals' && role === 'admin' && <WithdrawalManagement />}
