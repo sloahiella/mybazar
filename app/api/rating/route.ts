@@ -11,20 +11,45 @@ export async function POST(request: Request) {
   try {
     const admin = getAdminClient();
     const body = await request.json().catch(() => ({}));
+    const action = String(body?.action || 'set');
     const productId = String(body?.productId || '').trim().slice(0, 40);
-    const rating = Math.round(Number(body?.rating));
-    if (!/^(moha-)?\d+$/.test(productId) || !(rating >= 1 && rating <= 5)) return fail('সঠিক রেটিং দিন');
+    if (!/^(moha-)?\d+$/.test(productId)) return fail('পণ্য চেনা যায়নি');
+    if (!['set', 'remove', 'mine'].includes(action)) return fail('অজানা কাজ');
 
-    // কে রেটিং দিচ্ছে: অ্যাডমিন (এক ভোট) বা লগইন-করা কাস্টমার (ফোন ধরে এক ভোট)
+    // কে: অ্যাডমিন (এক ভোট) বা লগইন-করা কাস্টমার (ফোন ধরে এক ভোট)
     let raterKey = '';
     if (await requireAdmin(request, admin)) {
       raterKey = 'admin';
     } else {
       const phone = verifyCustomerToken(String(body?.token || ''));
       if (!phone) return fail('রেটিং দিতে আগে লগইন করুন', 401);
-      if (!(await allowed(admin, `rate:${phone}`, 60, 3600))) return tooMany();
+      const mineOnly = action === 'mine';
+      if (!(await allowed(admin, `${mineOnly ? 'rate-mine' : 'rate'}:${phone}`, mineOnly ? 600 : 60, 3600))) return tooMany();
       raterKey = 'c:' + phone;
     }
+
+    const readStats = async () => {
+      const { data: st } = await admin.from('product_rating_stats').select('avg_rating, votes').eq('product_id', productId).maybeSingle();
+      return { avg: Number(st?.avg_rating) || 0, votes: st?.votes || 0 };
+    };
+
+    if (action === 'mine') {
+      const { data: r } = await admin.from('product_ratings').select('rating').eq('product_id', productId).eq('rater_key', raterKey).maybeSingle();
+      return NextResponse.json({ ok: true, mine: r?.rating || 0 });
+    }
+
+    if (action === 'remove') {
+      const { error } = await admin.from('product_ratings').delete().eq('product_id', productId).eq('rater_key', raterKey);
+      if (error) {
+        console.error('rating remove error:', error.message);
+        return fail('রেটিং সরানো যায়নি', 500);
+      }
+      return NextResponse.json({ ok: true, ...(await readStats()), mine: 0 });
+    }
+
+    // set
+    const rating = Math.round(Number(body?.rating));
+    if (!(rating >= 1 && rating <= 5)) return fail('সঠিক রেটিং দিন');
 
     let exists = false;
     if (productId.startsWith('moha-')) {
@@ -41,12 +66,10 @@ export async function POST(request: Request) {
       { onConflict: 'product_id,rater_key' }
     );
     if (error) {
-      console.error('rating error:', error.message);
+      console.error('rating set error:', error.message);
       return fail('রেটিং দেওয়া যায়নি', 500);
     }
-
-    const { data: st } = await admin.from('product_rating_stats').select('avg_rating, votes').eq('product_id', productId).maybeSingle();
-    return NextResponse.json({ ok: true, avg: Number(st?.avg_rating) || rating, votes: st?.votes || 1 });
+    return NextResponse.json({ ok: true, ...(await readStats()), mine: rating });
   } catch (e) {
     console.error('rating route error:', e);
     return fail('কিছু একটা সমস্যা হয়েছে, আবার চেষ্টা করুন', 500);

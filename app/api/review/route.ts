@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getAdminClient, requireAdmin } from '../_lib/adminAuth';
+import { getAdminClient } from '../_lib/adminAuth';
 import { allowed, tooMany } from '../_lib/rateLimit';
 import { verifyCustomerToken } from '../_lib/customerToken';
 
@@ -12,42 +12,49 @@ export async function POST(request: Request) {
     const admin = getAdminClient();
     const body = await request.json().catch(() => ({}));
     const action = String(body?.action || '');
+    const productId = String(body?.productId || '').trim().slice(0, 40);
+    if (!/^(moha-)?\d+$/.test(productId)) return fail('পণ্য চেনা যায়নি');
+
+    const phone = verifyCustomerToken(String(body?.token || ''));
+    if (!phone) return fail('রিভিউ দিতে আগে লগইন করুন', 401);
+
+    // নিজের রিভিউ (অনুমোদিত হোক বা না হোক)
+    if (action === 'mine') {
+      if (!(await allowed(admin, `review-mine:${phone}`, 600, 3600))) return tooMany();
+      const { data } = await admin.from('reviews').select('id, review, is_approved, created_at')
+        .eq('product_id', productId).eq('customer_phone', phone).maybeSingle();
+      return NextResponse.json({ ok: true, review: data || null });
+    }
 
     if (action === 'add') {
-      const productId = String(body?.productId || '').trim().slice(0, 40);
       const text = String(body?.text || '').trim().slice(0, 1000);
-      if (!/^(moha-)?\d+$/.test(productId)) return fail('পণ্য চেনা যায়নি');
       if (text.length < 2) return fail('রিভিউ লিখুন');
-
-      const phone = verifyCustomerToken(String(body?.token || ''));
-      if (!phone) return fail('রিভিউ দিতে আগে লগইন করুন', 401);
       if (!(await allowed(admin, `review:${phone}`, 20, 3600))) return tooMany();
+
+      let exists = false;
+      if (productId.startsWith('moha-')) {
+        const { data } = await admin.from('mohasagor_assignments').select('mohasagor_product_id').eq('mohasagor_product_id', Number(productId.slice(5))).maybeSingle();
+        exists = !!data;
+      } else {
+        const { data } = await admin.from('products').select('id').eq('id', Number(productId)).maybeSingle();
+        exists = !!data;
+      }
+      if (!exists) return fail('পণ্য পাওয়া যায়নি', 404);
+
+      const { data: dup } = await admin.from('reviews').select('id').eq('product_id', productId).eq('customer_phone', phone).maybeSingle();
+      if (dup) return fail('আপনি এই পণ্যে আগেই রিভিউ দিয়েছেন', 409);
 
       // নাম অ্যাকাউন্ট থেকে, ব্রাউজার থেকে নয়
       const { data: c } = await admin.from('customers').select('name').eq('phone', phone).maybeSingle();
       const { error } = await admin.from('reviews').insert({
-        product_id: productId, customer_phone: phone, customer_name: c?.name || 'কাস্টমার', review: text,
+        product_id: productId, customer_phone: phone, customer_name: c?.name || 'কাস্টমার',
+        review: text, is_approved: false,
       });
       if (error) {
+        if (String((error as any).code) === '23505') return fail('আপনি এই পণ্যে আগেই রিভিউ দিয়েছেন', 409);
         console.error('review add error:', error.message);
         return fail('রিভিউ পাঠানো যায়নি', 500);
       }
-      return NextResponse.json({ ok: true });
-    }
-
-    if (action === 'delete') {
-      const id = body?.id;
-      if (id == null) return fail('রিভিউ চেনা যায়নি');
-      const { data: r } = await admin.from('reviews').select('id, customer_phone').eq('id', id).maybeSingle();
-      if (!r) return fail('রিভিউ পাওয়া যায়নি', 404);
-
-      // অ্যাডমিন যেকোনোটা, কাস্টমার শুধু নিজেরটা
-      if (!(await requireAdmin(request, admin))) {
-        const phone = verifyCustomerToken(String(body?.token || ''));
-        if (!phone || phone !== r.customer_phone) return fail('অনুমতি নেই', 403);
-      }
-      const { error } = await admin.from('reviews').delete().eq('id', r.id);
-      if (error) return fail('মোছা যায়নি', 500);
       return NextResponse.json({ ok: true });
     }
 

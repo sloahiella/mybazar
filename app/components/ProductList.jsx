@@ -30,55 +30,103 @@ function isOfficeOpen() {
 function StarRating({ productId, isAdmin }) {
   const pid = String(productId);
   const [stat, setStat] = useState({ avg: 0, votes: 0 });
-  const [busy, setBusy] = useState(false);
+  const [mine, setMine] = useState(0);
+  const statRef = useRef({ avg: 0, votes: 0 });
+  const mineRef = useRef(0);
+  const reqRef = useRef(0);
 
-  async function load() {
+  function setBoth(s, m) {
+    statRef.current = s; mineRef.current = m;
+    setStat(s); setMine(m);
+  }
+
+  async function authPart() {
+    if (isAdmin) {
+      const { data: { session } } = await supabase.auth.getSession();
+      return session?.access_token ? { headers: { Authorization: `Bearer ${session.access_token}` }, token: null } : null;
+    }
+    const token = localStorage.getItem('customer_token');
+    return token ? { headers: {}, token } : null;
+  }
+
+  async function loadStats() {
     const { data } = await supabase.from('product_rating_stats').select('avg_rating, votes').eq('product_id', pid).maybeSingle();
-    setStat({ avg: Number(data?.avg_rating) || 0, votes: data?.votes || 0 });
+    setBoth({ avg: Number(data?.avg_rating) || 0, votes: data?.votes || 0 }, mineRef.current);
+  }
+
+  async function loadMine() {
+    const a = await authPart();
+    if (!a) return;
+    try {
+      const res = await fetch('/api/rating', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...a.headers },
+        body: JSON.stringify({ action: 'mine', productId: pid, token: a.token }),
+      });
+      const d = await res.json();
+      if (d.ok) { mineRef.current = d.mine || 0; setMine(d.mine || 0); }
+    } catch (e) {}
   }
 
   useEffect(() => {
-    load();
+    mineRef.current = 0; setMine(0);
+    loadStats();
+    loadMine();
     const ch = supabase
       .channel('rating-' + pid + '-' + Date.now())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'product_rating_stats', filter: `product_id=eq.${pid}` }, () => load())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'product_rating_stats', filter: `product_id=eq.${pid}` }, () => loadStats())
       .subscribe();
     return () => { supabase.removeChannel(ch); };
   }, [pid]);
 
-  async function handleRate(val) {
-    if (busy) return;
-    const headers = { 'Content-Type': 'application/json' };
-    const body = { productId: pid, rating: val };
-    if (isAdmin) {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (session?.access_token) headers.Authorization = `Bearer ${session.access_token}`;
-    } else {
-      const token = localStorage.getItem('customer_token');
-      if (!token) { alert('রেটিং দিতে আগে লগইন করুন।'); return; }
-      body.token = token;
-    }
-    setBusy(true);
-    try {
-      const res = await fetch('/api/rating', { method: 'POST', headers, body: JSON.stringify(body) });
-      const data = await res.json();
-      if (!data.ok) alert(data.message || 'রেটিং দেওয়া যায়নি');
-      else setStat({ avg: Number(data.avg) || 0, votes: data.votes || 0 });
-    } catch (e) {
-      alert('নেটওয়ার্ক সমস্যা, আবার চেষ্টা করুন');
-    }
-    setBusy(false);
+  // চাপার সাথে সাথে পর্দায় বদলায়, সার্ভারে পরে নিশ্চিত হয়
+  function applyLocal(newMine) {
+    const prev = statRef.current;
+    let sum = prev.avg * prev.votes;
+    let n = prev.votes;
+    if (mineRef.current) { sum -= mineRef.current; n -= 1; }
+    if (newMine) { sum += newMine; n += 1; }
+    n = Math.max(0, n);
+    setBoth({ avg: n > 0 ? sum / n : 0, votes: n }, newMine);
   }
 
-  const shown = Math.round(stat.avg);
+  async function handleRate(val) {
+    const a = await authPart();
+    if (!a) { alert('রেটিং দিতে আগে লগইন করুন।'); return; }
+    const remove = mineRef.current === val;
+    applyLocal(remove ? 0 : val);
+    const id = ++reqRef.current;
+    try {
+      const res = await fetch('/api/rating', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...a.headers },
+        body: JSON.stringify({ action: remove ? 'remove' : 'set', productId: pid, rating: val, token: a.token }),
+      });
+      const data = await res.json();
+      if (id !== reqRef.current) return; // এর মধ্যে নতুন চাপ পড়েছে, সেটাই শেষ কথা
+      if (!data.ok) {
+        alert(data.message || 'রেটিং দেওয়া যায়নি');
+        loadStats(); loadMine();
+      } else {
+        setBoth({ avg: Number(data.avg) || 0, votes: data.votes || 0 }, data.mine || 0);
+      }
+    } catch (e) {
+      if (id !== reqRef.current) return;
+      alert('নেটওয়ার্ক সমস্যা, আবার চেষ্টা করুন');
+      loadStats(); loadMine();
+    }
+  }
+
+  const shown = mine > 0 ? mine : Math.round(stat.avg);
   return (
-    <div style={{ display: 'flex', gap: '2px', alignItems: 'center', opacity: busy ? 0.6 : 1 }}>
+    <div style={{ display: 'flex', gap: '2px', alignItems: 'center', flexWrap: 'wrap' }}>
       {[1, 2, 3, 4, 5].map(i => (
-        <span key={i} onClick={() => handleRate(i)} title="রেটিং দিতে ক্লিক করুন" style={{ fontSize: '22px', color: '#db2777', cursor: 'pointer' }}>
+        <span key={i} onClick={() => handleRate(i)} title={mine === i ? 'আপনার ভোট সরাতে আবার চাপুন' : 'রেটিং দিতে ক্লিক করুন'} style={{ fontSize: '22px', color: '#db2777', cursor: 'pointer', userSelect: 'none' }}>
           {i <= shown ? '★' : '☆'}
         </span>
       ))}
       {stat.votes > 0 && <span style={{ fontSize: '12px', color: '#6b7280', marginLeft: '4px' }}>{stat.avg.toFixed(1)} ({stat.votes})</span>}
+      {mine > 0 && <span style={{ fontSize: '11px', color: '#db2777', marginLeft: '6px' }}>আপনার ভোট: {mine}★ (আবার চাপলে সরে যাবে)</span>}
     </div>
   );
 }
@@ -603,6 +651,143 @@ async function saveProductCost(productId, value) {
     return;
   }
   await supabase.from('product_costs').upsert({ product_id: productId, cost_price: v });
+}
+function ReviewsSection({ productId, isAdmin }) {
+  const pid = String(productId);
+  const isStaff = !!isAdmin || (typeof window !== 'undefined' && localStorage.getItem('role') === 'editor');
+  const loggedIn = typeof window !== 'undefined' && !!localStorage.getItem('customer_token');
+  const [list, setList] = useState([]);
+  const [mine, setMine] = useState(null);
+  const [text, setText] = useState('');
+  const [sending, setSending] = useState(false);
+  const [busyId, setBusyId] = useState(null);
+
+  async function load() {
+    if (isStaff) {
+      // অ্যাডমিন ও এডিটর সব রিভিউ দেখে (ডাটাবেজের নিয়ম তাদেরই অনুমতি দেয়)
+      const { data } = await supabase.from('reviews')
+        .select('id, customer_name, customer_phone, review, is_approved, created_at')
+        .eq('product_id', pid).order('created_at', { ascending: false });
+      setList(data || []);
+      return;
+    }
+    const { data } = await supabase.from('reviews_public').select('*').eq('product_id', pid).order('created_at', { ascending: false });
+    setList(data || []);
+    const token = localStorage.getItem('customer_token');
+    if (token) {
+      try {
+        const res = await fetch('/api/review', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'mine', token, productId: pid }),
+        });
+        const d = await res.json();
+        setMine(d.ok ? (d.review || null) : null);
+      } catch (e) {}
+    }
+  }
+
+  useEffect(() => {
+    load();
+    if (!isStaff) return;
+    const ch = supabase
+      .channel('reviews-' + pid + '-' + Date.now())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'reviews', filter: `product_id=eq.${pid}` }, () => load())
+      .subscribe();
+    return () => { supabase.removeChannel(ch); };
+  }, [pid]);
+
+  async function submit() {
+    if (!text.trim() || sending) return;
+    const token = localStorage.getItem('customer_token');
+    if (!token) { alert('রিভিউ দিতে আগে লগইন করুন।'); return; }
+    setSending(true);
+    try {
+      const res = await fetch('/api/review', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'add', token, productId: pid, text }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!d.ok) alert(d.message || 'রিভিউ পাঠানো যায়নি');
+      else setText('');
+    } catch (e) {
+      alert('নেটওয়ার্ক সমস্যা, আবার চেষ্টা করুন');
+    }
+    setSending(false);
+    load();
+  }
+
+  async function toggleApprove(r) {
+    setBusyId(r.id);
+    const { data, error } = await supabase.from('reviews').update({ is_approved: !r.is_approved }).eq('id', r.id).select('id');
+    if (error || !data || data.length === 0) alert('এই কাজের অনুমতি নেই বা রিভিউটা আর নেই।');
+    setBusyId(null);
+    load();
+  }
+
+  async function remove(r) {
+    if (!confirm('এই রিভিউ মুছে দেবেন?')) return;
+    setBusyId(r.id);
+    const { data, error } = await supabase.from('reviews').delete().eq('id', r.id).select('id');
+    if (error || !data || data.length === 0) alert('মোছা যায়নি। অনুমতি নেই বা রিভিউটা আর নেই।');
+    setBusyId(null);
+    load();
+  }
+
+  const box = { background: '#fdf2f8', border: '1px solid #fbcfe8', borderRadius: '12px', padding: '10px 12px' };
+  const small = { fontSize: '12px', margin: '4px 0 0 0' };
+  const btn = (bg) => ({ background: bg, color: 'white', border: 'none', borderRadius: '8px', padding: '4px 10px', fontSize: '11px', cursor: 'pointer' });
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+      {!isStaff && mine && (
+        <div style={box}>
+          <p style={{ fontSize: '13px', fontWeight: 'bold', color: '#db2777', margin: 0 }}>✍️ আপনার রিভিউ</p>
+          {mine.is_approved ? (
+            <p style={{ ...small, color: '#15803d' }}>✅ আপনার রিভিউ সবাইকে দেখানো হচ্ছে।</p>
+          ) : (
+            <>
+              <p style={{ fontSize: '13px', color: '#374151', margin: '4px 0 0 0' }}>{mine.review}</p>
+              <p style={{ ...small, color: '#a16207' }}>⏳ অ্যাডমিন অনুমোদন করলে সবাই দেখতে পাবে। এখন শুধু আপনি দেখছেন।</p>
+            </>
+          )}
+        </div>
+      )}
+
+      {!isStaff && !mine && (loggedIn ? (
+        <div>
+          <textarea value={text} onChange={e => setText(e.target.value)} placeholder="এই পণ্য সম্পর্কে আপনার মতামত লিখুন..." rows={3}
+            style={{ width: '100%', boxSizing: 'border-box', border: '2px solid #fbcfe8', borderRadius: '10px', padding: '8px 10px', fontSize: '13px', outline: 'none', color: '#1f2937', resize: 'none' }} />
+          <button onClick={submit} disabled={sending || !text.trim()} style={{ ...btn('#db2777'), padding: '8px 16px', fontSize: '13px', marginTop: '6px', opacity: (sending || !text.trim()) ? 0.5 : 1 }}>
+            {sending ? 'পাঠানো হচ্ছে...' : 'রিভিউ দিন'}
+          </button>
+          <p style={{ ...small, color: '#6b7280' }}>একটা পণ্যে একটাই রিভিউ দেওয়া যায়। অনুমোদনের পর সবাই দেখবে।</p>
+        </div>
+      ) : (
+        <p style={{ fontSize: '13px', color: '#6b7280', margin: 0 }}>রিভিউ দিতে আগে লগইন করুন।</p>
+      ))}
+
+      {list.length === 0 && <p style={{ fontSize: '13px', color: '#9ca3af', margin: 0 }}>এখনও কোনো রিভিউ নেই।</p>}
+
+      {list.map(r => (
+        <div key={r.id} style={{ background: '#f9fafb', borderRadius: '10px', padding: '10px 12px', opacity: busyId === r.id ? 0.5 : 1 }}>
+          <p style={{ fontSize: '13px', fontWeight: 'bold', color: '#111827', margin: 0 }}>
+            {r.customer_name || 'কাস্টমার'}
+            {isStaff && r.customer_phone ? <span style={{ fontWeight: 'normal', color: '#6b7280' }}> · 📱 {r.customer_phone}</span> : null}
+            {isStaff && <span style={{ marginLeft: '6px', fontSize: '11px', padding: '1px 8px', borderRadius: '20px', background: r.is_approved ? '#dcfce7' : '#fef9c3', color: r.is_approved ? '#15803d' : '#a16207' }}>{r.is_approved ? '✅ অনুমোদিত' : '⏳ অপেক্ষায়'}</span>}
+          </p>
+          <p style={{ fontSize: '13px', color: '#374151', margin: '4px 0 0 0', whiteSpace: 'pre-wrap' }}>{r.review}</p>
+          {isStaff && (
+            <div style={{ display: 'flex', gap: '6px', marginTop: '8px' }}>
+              <button onClick={() => toggleApprove(r)} style={btn(r.is_approved ? '#f59e0b' : '#16a34a')}>{r.is_approved ? '🙈 লুকান' : '✅ অনুমোদন'}</button>
+              <button onClick={() => remove(r)} style={btn('#ef4444')}>🗑️ মুছুন</button>
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+  );
 }
 function ProductDetailModal({ product, onClose, onAdd, onSelectProduct, isAdmin, onNeedLogin }) {
     const unitPrice = Number(product.discount_percent) > 0 ? Math.round(product.price_per_unit * (1 - product.discount_percent / 100)) : product.price_per_unit;
