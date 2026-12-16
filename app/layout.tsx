@@ -104,7 +104,8 @@ export default function RootLayout({
           defer
           strategy="afterInteractive"
         />
-        <Script id="onesignal-init" strategy="afterInteractive">
+        {process.env.NODE_ENV === 'production' && (
+<Script id="onesignal-init" strategy="afterInteractive">
           {`
             window.OneSignalDeferred = window.OneSignalDeferred || [];
             OneSignalDeferred.push(async function(OneSignal) {
@@ -116,7 +117,7 @@ export default function RootLayout({
               });
             });
           `}
-        </Script>
+     </Script>)}
 
         {/* 📱 Facebook Browser Fix (ফেসবুক থেকে ইউজারের সুবিধা) */}
         <Script id="fix-font-size" strategy="afterInteractive">
