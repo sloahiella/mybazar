@@ -30,7 +30,8 @@ function isOfficeOpen() {
 function StarRating({ productId, isAdmin }) {
   const pid = String(productId);
   const [stat, setStat] = useState({ avg: 0, votes: 0 });
-  const [mine, setMine] = useState(0);
+    const [mine, setMine] = useState(0);
+  const [canRate, setCanRate] = useState(true);
   const statRef = useRef({ avg: 0, votes: 0 });
   const mineRef = useRef(0);
   const reqRef = useRef(0);
@@ -67,7 +68,7 @@ function StarRating({ productId, isAdmin }) {
         body: JSON.stringify({ action: 'mine', productId: pid, token: a.token }),
       });
       const d = await res.json();
-      if (d.ok) { mineRef.current = d.mine || 0; setMine(d.mine || 0); }
+         if (d.ok) { mineRef.current = d.mine || 0; setMine(d.mine || 0); setCanRate(d.canRate !== false); }
     } catch (e) {}
   }
 
@@ -96,7 +97,8 @@ function StarRating({ productId, isAdmin }) {
 
   async function handleRate(val) {
     const a = await authPart();
-    if (!a) { alert('রেটিং দিতে আগে লগইন করুন।'); return; }
+       if (!a) { alert('রেটিং দিতে আগে লগইন করুন।'); return; }
+    if (!isAdmin && !canRate && mineRef.current === 0) { alert('শুধু যিনি এই পণ্য কিনে ডেলিভারি পেয়েছেন, তিনিই রেটিং দিতে পারবেন।'); return; }
     const remove = mineRef.current === val;
     applyLocal(remove ? 0 : val);
     const id = ++reqRef.current;
@@ -668,7 +670,8 @@ function ReviewsSection({ productId, isAdmin }) {
   const isStaff = !!isAdmin || (typeof window !== 'undefined' && localStorage.getItem('role') === 'editor');
   const loggedIn = typeof window !== 'undefined' && !!localStorage.getItem('customer_token');
   const [list, setList] = useState([]);
-  const [mine, setMine] = useState(null);
+    const [mine, setMine] = useState(null);
+  const [canReview, setCanReview] = useState(true);
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const [busyId, setBusyId] = useState(null);
@@ -695,7 +698,8 @@ function ReviewsSection({ productId, isAdmin }) {
           body: JSON.stringify({ action: 'mine', token, productId: pid }),
         });
         const d = await res.json();
-        setMine(d.ok ? (d.review || null) : null);
+             setMine(d.ok ? (d.review || null) : null);
+        if (d.ok) setCanReview(d.canReview !== false);
       } catch (e) {}
     }
   }
@@ -749,26 +753,20 @@ function ReviewsSection({ productId, isAdmin }) {
   }
 
   const box = { background: '#fdf2f8', border: '1px solid #fbcfe8', borderRadius: '12px', padding: '10px 12px' };
-  const small = { fontSize: '12px', margin: '4px 0 0 0' };
+    const small = { fontSize: '12px', margin: '4px 0 0 0' };
+  // কাস্টমারের নিজের রিভিউ নিজের বাক্সে, তাই সবার তালিকায় দ্বিতীয়বার নয়
+  const shownList = isStaff ? list : list.filter(r => !mine || r.id !== mine.id);
   const btn = (bg) => ({ background: bg, color: 'white', border: 'none', borderRadius: '8px', padding: '4px 10px', fontSize: '11px', cursor: 'pointer' });
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-      {!isStaff && mine && (
+          {!isStaff && mine && (
         <div style={box}>
           <p style={{ fontSize: '13px', fontWeight: 'bold', color: '#db2777', margin: 0 }}>✍️ আপনার রিভিউ</p>
-          {mine.is_approved ? (
-            <p style={{ ...small, color: '#15803d' }}>✅ আপনার রিভিউ সবাইকে দেখানো হচ্ছে।</p>
-          ) : (
-            <>
-              <p style={{ fontSize: '13px', color: '#374151', margin: '4px 0 0 0' }}>{mine.review}</p>
-              <p style={{ ...small, color: '#a16207' }}>⏳ অ্যাডমিন অনুমোদন করলে সবাই দেখতে পাবে। এখন শুধু আপনি দেখছেন।</p>
-            </>
-          )}
+          <p style={{ fontSize: '13px', color: '#374151', margin: '4px 0 0 0', whiteSpace: 'pre-wrap' }}>{mine.review}</p>
         </div>
       )}
-
-      {!isStaff && !mine && (loggedIn ? (
+      {!isStaff && !mine && (loggedIn && canReview ? (
         <div>
           <textarea
             value={text}
@@ -780,15 +778,15 @@ function ReviewsSection({ productId, isAdmin }) {
           <button onClick={submit} disabled={sending || !text.trim()} style={{ ...btn('#db2777'), padding: '8px 16px', fontSize: '13px', marginTop: '6px', opacity: (sending || !text.trim()) ? 0.5 : 1 }}>
             {sending ? 'পাঠানো হচ্ছে...' : 'রিভিউ দিন'}
           </button>
-          <p style={{ ...small, color: '#6b7280' }}>একটা পণ্যে একটাই রিভিউ দেওয়া যায়। অনুমোদনের পর সবাই দেখবে।</p>
+          <p style={{ ...small, color: '#6b7280' }}>একটা পণ্যে একটাই রিভিউ দেওয়া যায়।</p>
         </div>
       ) : (
-        <p style={{ fontSize: '13px', color: '#6b7280', margin: 0 }}>রিভিউ দিতে আগে লগইন করুন।</p>
+        <p style={{ fontSize: '13px', color: '#6b7280', margin: 0 }}>{loggedIn ? 'রিভিউ দিতে এই পণ্যটি কিনে ডেলিভারি পেতে হবে।' : 'রিভিউ দিতে আগে লগইন করুন।'}</p>
       ))}
 
-      {list.length === 0 && <p style={{ fontSize: '13px', color: '#9ca3af', margin: 0 }}>এখনও কোনো রিভিউ নেই।</p>}
+         {shownList.length === 0 && !mine && <p style={{ fontSize: '13px', color: '#9ca3af', margin: 0 }}>এখনও কোনো রিভিউ নেই।</p>}
 
-      {list.map(r => (
+            {shownList.map(r => (
         <div key={r.id} style={{ background: '#f9fafb', borderRadius: '10px', padding: '10px 12px', opacity: busyId === r.id ? 0.5 : 1 }}>
           <p style={{ fontSize: '13px', fontWeight: 'bold', color: '#111827', margin: 0 }}>
             {r.customer_name || 'কাস্টমার'}
