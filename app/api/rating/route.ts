@@ -16,7 +16,6 @@ export async function POST(request: Request) {
     if (!/^(moha-)?\d+$/.test(productId)) return fail('পণ্য চেনা যায়নি');
     if (!['set', 'remove', 'mine'].includes(action)) return fail('অজানা কাজ');
 
-    // কে: অ্যাডমিন (এক ভোট) বা লগইন-করা কাস্টমার (ফোন ধরে এক ভোট)
     let raterKey = '';
     if (await requireAdmin(request, admin)) {
       raterKey = 'admin';
@@ -47,7 +46,6 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true, ...(await readStats()), mine: 0 });
     }
 
-    // set
     const rating = Math.round(Number(body?.rating));
     if (!(rating >= 1 && rating <= 5)) return fail('সঠিক রেটিং দিন');
 

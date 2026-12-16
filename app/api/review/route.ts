@@ -18,7 +18,6 @@ export async function POST(request: Request) {
     const phone = verifyCustomerToken(String(body?.token || ''));
     if (!phone) return fail('রিভিউ দিতে আগে লগইন করুন', 401);
 
-    // নিজের রিভিউ (অনুমোদিত হোক বা না হোক)
     if (action === 'mine') {
       if (!(await allowed(admin, `review-mine:${phone}`, 600, 3600))) return tooMany();
       const { data } = await admin.from('reviews').select('id, review, is_approved, created_at')
@@ -30,7 +29,6 @@ export async function POST(request: Request) {
       const text = String(body?.text || '').trim().slice(0, 1000);
       if (text.length < 2) return fail('রিভিউ লিখুন');
       if (!(await allowed(admin, `review:${phone}`, 20, 3600))) return tooMany();
-
       let exists = false;
       if (productId.startsWith('moha-')) {
         const { data } = await admin.from('mohasagor_assignments').select('mohasagor_product_id').eq('mohasagor_product_id', Number(productId.slice(5))).maybeSingle();
@@ -44,7 +42,6 @@ export async function POST(request: Request) {
       const { data: dup } = await admin.from('reviews').select('id').eq('product_id', productId).eq('customer_phone', phone).maybeSingle();
       if (dup) return fail('আপনি এই পণ্যে আগেই রিভিউ দিয়েছেন', 409);
 
-      // নাম অ্যাকাউন্ট থেকে, ব্রাউজার থেকে নয়
       const { data: c } = await admin.from('customers').select('name').eq('phone', phone).maybeSingle();
       const { error } = await admin.from('reviews').insert({
         product_id: productId, customer_phone: phone, customer_name: c?.name || 'কাস্টমার',

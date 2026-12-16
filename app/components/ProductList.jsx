@@ -29,6 +29,7 @@ function isOfficeOpen() {
 }
 function StarRating({ productId, isAdmin }) {
   const pid = String(productId);
+  const isStaff = !!isAdmin || (typeof window !== 'undefined' && localStorage.getItem('role') === 'editor');
   const [stat, setStat] = useState({ avg: 0, votes: 0 });
   const [mine, setMine] = useState(0);
   const statRef = useRef({ avg: 0, votes: 0 });
@@ -36,21 +37,29 @@ function StarRating({ productId, isAdmin }) {
   const reqRef = useRef(0);
 
   function setBoth(s, m) {
-    statRef.current = s; mineRef.current = m;
-    setStat(s); setMine(m);
+    statRef.current = s;
+    mineRef.current = m;
+    setStat(s);
+    setMine(m);
   }
 
   async function authPart() {
-    if (isAdmin) {
+    if (isStaff) {
       const { data: { session } } = await supabase.auth.getSession();
-      return session?.access_token ? { headers: { Authorization: `Bearer ${session.access_token}` }, token: null } : null;
+      if (session?.access_token) {
+        return { headers: { Authorization: `Bearer ${session.access_token}` }, token: null };
+      }
     }
-    const token = localStorage.getItem('customer_token');
+    const token = typeof window !== 'undefined' ? localStorage.getItem('customer_token') : null;
     return token ? { headers: {}, token } : null;
   }
 
   async function loadStats() {
-    const { data } = await supabase.from('product_rating_stats').select('avg_rating, votes').eq('product_id', pid).maybeSingle();
+    const { data } = await supabase
+      .from('product_rating_stats')
+      .select('avg_rating, votes')
+      .eq('product_id', pid)
+      .maybeSingle();
     setBoth({ avg: Number(data?.avg_rating) || 0, votes: data?.votes || 0 }, mineRef.current);
   }
 
@@ -64,12 +73,16 @@ function StarRating({ productId, isAdmin }) {
         body: JSON.stringify({ action: 'mine', productId: pid, token: a.token }),
       });
       const d = await res.json();
-      if (d.ok) { mineRef.current = d.mine || 0; setMine(d.mine || 0); }
+      if (d.ok) {
+        mineRef.current = d.mine || 0;
+        setMine(d.mine || 0);
+      }
     } catch (e) {}
   }
 
   useEffect(() => {
-    mineRef.current = 0; setMine(0);
+    mineRef.current = 0;
+    setMine(0);
     loadStats();
     loadMine();
     const ch = supabase
@@ -77,9 +90,8 @@ function StarRating({ productId, isAdmin }) {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'product_rating_stats', filter: `product_id=eq.${pid}` }, () => loadStats())
       .subscribe();
     return () => { supabase.removeChannel(ch); };
-  }, [pid]);
+  }, [pid, isStaff]);
 
-  // চাপার সাথে সাথে পর্দায় বদলায়, সার্ভারে পরে নিশ্চিত হয়
   function applyLocal(newMine) {
     const prev = statRef.current;
     let sum = prev.avg * prev.votes;
@@ -92,7 +104,10 @@ function StarRating({ productId, isAdmin }) {
 
   async function handleRate(val) {
     const a = await authPart();
-    if (!a) { alert('রেটিং দিতে আগে লগইন করুন।'); return; }
+    if (!a) {
+      alert('রেটিং দিতে আগে লগইন করুন।');
+      return;
+    }
     const remove = mineRef.current === val;
     applyLocal(remove ? 0 : val);
     const id = ++reqRef.current;
@@ -103,30 +118,41 @@ function StarRating({ productId, isAdmin }) {
         body: JSON.stringify({ action: remove ? 'remove' : 'set', productId: pid, rating: val, token: a.token }),
       });
       const data = await res.json();
-      if (id !== reqRef.current) return; // এর মধ্যে নতুন চাপ পড়েছে, সেটাই শেষ কথা
+      if (id !== reqRef.current) return;
       if (!data.ok) {
         alert(data.message || 'রেটিং দেওয়া যায়নি');
-        loadStats(); loadMine();
+        loadStats();
+        loadMine();
       } else {
         setBoth({ avg: Number(data.avg) || 0, votes: data.votes || 0 }, data.mine || 0);
       }
     } catch (e) {
       if (id !== reqRef.current) return;
       alert('নেটওয়ার্ক সমস্যা, আবার চেষ্টা করুন');
-      loadStats(); loadMine();
+      loadStats();
+      loadMine();
     }
   }
 
   const shown = mine > 0 ? mine : Math.round(stat.avg);
+
   return (
     <div style={{ display: 'flex', gap: '2px', alignItems: 'center', flexWrap: 'wrap' }}>
       {[1, 2, 3, 4, 5].map(i => (
-        <span key={i} onClick={() => handleRate(i)} title={mine === i ? 'আপনার ভোট সরাতে আবার চাপুন' : 'রেটিং দিতে ক্লিক করুন'} style={{ fontSize: '22px', color: '#db2777', cursor: 'pointer', userSelect: 'none' }}>
+        <span
+          key={i}
+          onClick={() => handleRate(i)}
+          title={mine === i ? 'ভোট সরাতে আবার চাপুন' : 'রেটিং দিতে ক্লিক করুন'}
+          style={{ fontSize: '22px', color: '#db2777', cursor: 'pointer', userSelect: 'none' }}
+        >
           {i <= shown ? '★' : '☆'}
         </span>
       ))}
-      {stat.votes > 0 && <span style={{ fontSize: '12px', color: '#6b7280', marginLeft: '4px' }}>{stat.avg.toFixed(1)} ({stat.votes})</span>}
-      {mine > 0 && <span style={{ fontSize: '11px', color: '#db2777', marginLeft: '6px' }}>আপনার ভোট: {mine}★ (আবার চাপলে সরে যাবে)</span>}
+      {stat.votes > 0 && (
+        <span style={{ fontSize: '12px', color: '#6b7280', marginLeft: '4px' }}>
+          {stat.avg.toFixed(1)} ({stat.votes})
+        </span>
+      )}
     </div>
   );
 }
@@ -654,26 +680,44 @@ async function saveProductCost(productId, value) {
 }
 function ReviewsSection({ productId, isAdmin }) {
   const pid = String(productId);
-  const isStaff = !!isAdmin || (typeof window !== 'undefined' && localStorage.getItem('role') === 'editor');
-  const loggedIn = typeof window !== 'undefined' && !!localStorage.getItem('customer_token');
+  const [hasEditorRole, setHasEditorRole] = useState(false);
+  const isStaff = !!isAdmin || hasEditorRole;
+  const [loggedIn, setLoggedIn] = useState(false);
   const [list, setList] = useState([]);
   const [mine, setMine] = useState(null);
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const [busyId, setBusyId] = useState(null);
 
-  async function load() {
-    if (isStaff) {
-      // অ্যাডমিন ও এডিটর সব রিভিউ দেখে (ডাটাবেজের নিয়ম তাদেরই অনুমতি দেয়)
-      const { data } = await supabase.from('reviews')
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    setLoggedIn(!!localStorage.getItem('customer_token'));
+    setHasEditorRole(localStorage.getItem('role') === 'editor');
+  }, [pid, isAdmin]);
+
+  async function load(staffMode = isStaff) {
+    const token = typeof window !== 'undefined' ? localStorage.getItem('customer_token') : null;
+    setLoggedIn(!!token);
+
+    if (staffMode) {
+      const { data, error } = await supabase
+        .from('reviews')
         .select('id, customer_name, customer_phone, review, is_approved, created_at')
-        .eq('product_id', pid).order('created_at', { ascending: false });
-      setList(data || []);
-      return;
+        .eq('product_id', pid)
+        .order('created_at', { ascending: false });
+      if (!error) {
+        setList(data || []);
+        return;
+      }
     }
-    const { data } = await supabase.from('reviews_public').select('*').eq('product_id', pid).order('created_at', { ascending: false });
-    setList(data || []);
-    const token = localStorage.getItem('customer_token');
+
+    const { data: pubData } = await supabase
+      .from('reviews_public')
+      .select('*')
+      .eq('product_id', pid)
+      .order('created_at', { ascending: false });
+    setList(pubData || []);
+
     if (token) {
       try {
         const res = await fetch('/api/review', {
@@ -682,24 +726,26 @@ function ReviewsSection({ productId, isAdmin }) {
           body: JSON.stringify({ action: 'mine', token, productId: pid }),
         });
         const d = await res.json();
-        setMine(d.ok ? (d.review || null) : null);
+        if (d.ok) setMine(d.review || null);
       } catch (e) {}
+    } else {
+      setMine(null);
     }
   }
 
   useEffect(() => {
-    load();
+    load(isStaff);
     if (!isStaff) return;
     const ch = supabase
       .channel('reviews-' + pid + '-' + Date.now())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'reviews', filter: `product_id=eq.${pid}` }, () => load())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'reviews', filter: `product_id=eq.${pid}` }, () => load(true))
       .subscribe();
     return () => { supabase.removeChannel(ch); };
-  }, [pid]);
+  }, [pid, isStaff]);
 
   async function submit() {
     if (!text.trim() || sending) return;
-    const token = localStorage.getItem('customer_token');
+    const token = typeof window !== 'undefined' ? localStorage.getItem('customer_token') : null;
     if (!token) { alert('রিভিউ দিতে আগে লগইন করুন।'); return; }
     setSending(true);
     try {
@@ -709,13 +755,16 @@ function ReviewsSection({ productId, isAdmin }) {
         body: JSON.stringify({ action: 'add', token, productId: pid, text }),
       });
       const d = await res.json().catch(() => ({}));
-      if (!d.ok) alert(d.message || 'রিভিউ পাঠানো যায়নি');
-      else setText('');
+      if (!d.ok) {
+        alert(d.message || 'রিভিউ পাঠানো যায়নি');
+      } else {
+        setText('');
+        await load(false);
+      }
     } catch (e) {
       alert('নেটওয়ার্ক সমস্যা, আবার চেষ্টা করুন');
     }
     setSending(false);
-    load();
   }
 
   async function toggleApprove(r) {
@@ -723,7 +772,7 @@ function ReviewsSection({ productId, isAdmin }) {
     const { data, error } = await supabase.from('reviews').update({ is_approved: !r.is_approved }).eq('id', r.id).select('id');
     if (error || !data || data.length === 0) alert('এই কাজের অনুমতি নেই বা রিভিউটা আর নেই।');
     setBusyId(null);
-    load();
+    load(true);
   }
 
   async function remove(r) {
@@ -732,7 +781,7 @@ function ReviewsSection({ productId, isAdmin }) {
     const { data, error } = await supabase.from('reviews').delete().eq('id', r.id).select('id');
     if (error || !data || data.length === 0) alert('মোছা যায়নি। অনুমতি নেই বা রিভিউটা আর নেই।');
     setBusyId(null);
-    load();
+    load(true);
   }
 
   const box = { background: '#fdf2f8', border: '1px solid #fbcfe8', borderRadius: '12px', padding: '10px 12px' };
@@ -1158,26 +1207,8 @@ if (availableSizes.length > 0 && !selectedSize) { alert('দয়া করে 
           </div>
         )}
 
-        {activeTab === 'reviews' && (
-          <div>
-            <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
-              <input value={reviewText} onChange={e => setReviewText(e.target.value)} placeholder="আপনার রিভিউ লিখুন..." style={{ border: '2px solid #d1d5db', borderRadius: '8px', padding: '8px 12px', width: '100%', fontSize: '13px', color: '#1f2937', outline: 'none' }} />
-              <button onClick={submitReview} style={{ background: '#db2777', color: 'white', border: 'none', borderRadius: '8px', padding: '8px 16px', fontSize: '13px', cursor: 'pointer', whiteSpace: 'nowrap', fontWeight: '600' }}>পাঠান</button>
-            </div>
-            {reviews.length === 0 && <p style={{ textAlign: 'center', color: '#9ca3af', padding: '20px 0' }}>কোনো রিভিউ নেই</p>}
-            {reviews.map(r => (
-              <div key={r.id} style={{ background: '#f9fafb', borderRadius: '10px', padding: '12px', marginBottom: '8px', border: '1px solid #e5e7eb' }}>
-                <div style={{ display: 'flex', justifycontent: 'space-between', alignItems: 'flex-start' }}>
-                  <div>
-                    <p style={{ fontWeight: 'bold', color: '#1f2937', fontSize: '13px', margin: '0 0 4px 0' }}>👤 {r.customer_name}</p>
-                    <p style={{ fontSize: '13px', color: '#4b5563', margin: '0 0 4px 0' }}>{r.review}</p>
-                    <p style={{ fontSize: '11px', color: '#9ca3af', margin: 0 }}>{new Date(r.created_at).toLocaleDateString('bn-BD')}</p>
-                  </div>
-                  {isAdmin && <button onClick={() => deleteReview(r.id)} style={{ background: '#fee2e2', color: '#dc2626', border: 'none', borderRadius: '6px', padding: '4px 8px', fontSize: '11px', cursor: 'pointer' }}>🗑️</button>}
-                </div>
-              </div>
-            ))}
-          </div>
+      {activeTab === 'reviews' && (
+          <ReviewsSection productId={product.id} isAdmin={isAdmin} />
         )}
       </div>
 
