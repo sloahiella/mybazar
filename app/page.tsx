@@ -898,7 +898,7 @@ useEffect(() => {
       if (!isAdminOk) { await supabase.auth.signOut(); setLoginError('এই অ্যাকাউন্টের অ্যাডমিন অনুমতি নেই!'); return; }
       setRole('admin'); localStorage.setItem('role', 'admin'); setShowLoginModal(false); setPassword(''); setLoginError('');
     } else {
-      const { data } = await supabase.from('pages').select('*').eq('vendor_password', password).single();
+     const data: any = null; // পুরনো এডিটর-পাসওয়ার্ড লগইন বন্ধ: এডিটর এখন /staff-login দিয়ে ঢোকে
       if (data) { setRole('editor'); localStorage.setItem('role', 'editor'); localStorage.setItem('editor_page_id', String(data.id)); localStorage.setItem('editor_page_name', data.name_bn || data.name); setShowLoginModal(false); setPassword(''); setLoginError(''); }
       else { setLoginError('Editor পাসওয়ার্ড ভুল!'); }
     }

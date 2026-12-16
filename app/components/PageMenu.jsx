@@ -73,7 +73,7 @@ function PageItem({ page, selectedPage, onSelectPage, isAdmin, onRefresh, depth 
 
   async function setPassword() {
     if (!newPassword) return;
-    await supabase.from('pages').update({ vendor_password: newPassword }).eq('id', page.id);
+   alert('এডিটর যোগ করতে পেজের "✏️ এডিটর" বাক্স ব্যবহার করুন।'); return;
     setShowPasswordSet(false); setNewPassword('');
     alert('Password সেট হয়েছে!');
   }
