@@ -2171,7 +2171,7 @@ const handlePageSelect = (page) => {
           <button onClick={() => setShowCart(false)} style={{ background: 'none', border: 'none', color: 'white', fontSize: '20px', cursor: 'pointer', fontWeight: 'bold' }}>←</button>
           <h2 style={{ fontSize: '18px', fontWeight: 'bold', margin: 0 }}>🛒 আপনার ঝুড়ি</h2>
          <span style={{ background: 'rgba(255,255,255,0.2)', padding: '4px 10px', borderRadius: '20px', fontSize: '13px' }}>{cart.length} টি</span>
-          <button onClick={() => setShowCustomerOrders(true)} style={{ marginLeft: 'auto', background: 'white', color: '#db2777', border: 'none', borderRadius: '20px', padding: '6px 12px', fontSize: '12px', fontWeight: 'bold', cursor: 'pointer', whiteSpace: 'nowrap' }}>📦 অর্ডার লিস্ট</button>
+          <button onClick={() => setShowCustomerOrders(true)} style={{ marginLeft: 'auto', background: 'white', color: '#db2777', border: 'none', borderRadius: '20px', padding: '6px 12px', fontSize: '12px', fontWeight: 'bold', cursor: 'pointer', whiteSpace: 'nowrap' }}>📦 Order List</button>
         </div>
                 {showCustomerOrders && (
           <div style={{ position: 'fixed', inset: 0, zIndex: 1100 }}>

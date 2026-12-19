@@ -209,10 +209,8 @@ export default function Header({ cartCount = 0, onCartClick, onMenuClick, role, 
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column' }}>
                       {[
-                       { icon: '📋', label: 'অর্ডার লিস্ট', hideOnMobile: true, onClick: () => { setShowProfile(false); onOrdersClick && onOrdersClick(); } },
                        { icon: '❤️', label: 'আমার Wishlist', hideOnMobile: true, onClick: () => setShowProfile(false) },
-                        { icon: '📍', label: 'আমার ঠিকানা', onClick: () => setShowProfile(false) },
-                        { icon: '👤', label: 'Account তথ্য', onClick: () => setShowProfile(false) },
+                        { icon: '👤', label: 'আমার প্রোফাইল', onClick: () => { setShowProfile(false); window.dispatchEvent(new Event('open-profile')) } }, ...((role === 'admin' || role === 'editor' || role === 'rider' || sellerUser) ? [{ icon: '🛡️', label: 'স্টাফ প্রোফাইল', hideOnMobile: false, onClick: () => { setShowProfile(false); window.dispatchEvent(new Event('open-staff-profile')) } }] : []),
                       ].filter((item: any) => !(isMobile && item.hideOnMobile)).map((item: any, i: number) => (
                         <button key={i} onClick={item.onClick} style={{ width: '100%', padding: '14px 16px', background: 'none', border: 'none', borderBottom: '1px solid #f3f4f6', textAlign: 'left', cursor: 'pointer', fontSize: '14px', color: '#1f2937', display: 'flex', alignItems: 'center', gap: '12px' }}>
                           <span style={{ fontSize: '18px' }}>{item.icon}</span>
@@ -229,7 +227,7 @@ export default function Header({ cartCount = 0, onCartClick, onMenuClick, role, 
                   <div style={{ padding: '32px 16px', textAlign: 'center' }}>
                     <div style={{ fontSize: '48px', marginBottom: '16px' }}>👤</div>
                     <p style={{ fontSize: '16px', color: '#374151', marginBottom: '16px' }}>লগইন করুন</p>
-                    <button onClick={() => { setShowProfile(false); onCartClick && onCartClick(); }} style={{ background: PINK, color: 'white', border: 'none', borderRadius: '12px', padding: '12px 24px', fontSize: '14px', fontWeight: 'bold', cursor: 'pointer' }}>
+                    <button onClick={() => { setShowProfile(false); if (typeof window !== 'undefined' && localStorage.getItem('customer_token')) { window.dispatchEvent(new Event('open-profile')); } else { onCartClick && onCartClick(); } }} style={{ background: PINK, color: 'white', border: 'none', borderRadius: '12px', padding: '12px 24px', fontSize: '14px', fontWeight: 'bold', cursor: 'pointer' }}>
                       🔑 লগইন করুন
                     </button>
                   </div>
@@ -264,10 +262,9 @@ export default function Header({ cartCount = 0, onCartClick, onMenuClick, role, 
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column' }}>
                       {[
-                        { icon: '📋', label: 'অর্ডার লিস্ট', onClick: () => { setShowProfile(false); onOrdersClick && onOrdersClick(); } },
+                       
                         { icon: '❤️', label: 'আমার Wishlist', onClick: () => setShowProfile(false) },
-                        { icon: '📍', label: 'আমার ঠিকানা', onClick: () => setShowProfile(false) },
-                        { icon: '👤', label: 'Account তথ্য', onClick: () => setShowProfile(false) },
+                        { icon: '👤', label: 'আমার প্রোফাইল', onClick: () => { setShowProfile(false); window.dispatchEvent(new Event('open-profile')) } }, ...((role === 'admin' || role === 'editor' || role === 'rider' || sellerUser) ? [{ icon: '🛡️', label: 'স্টাফ প্রোফাইল', hideOnMobile: false, onClick: () => { setShowProfile(false); window.dispatchEvent(new Event('open-staff-profile')) } }] : []),
                       ].map((item, i) => (
                         <button key={i} onClick={item.onClick} style={{ width: '100%', padding: '14px 16px', background: 'none', border: 'none', borderBottom: '1px solid #f3f4f6', textAlign: 'left', cursor: 'pointer', fontSize: '14px', color: '#1f2937', display: 'flex', alignItems: 'center', gap: '12px' }}>
                           <span style={{ fontSize: '18px' }}>{item.icon}</span>
@@ -317,10 +314,9 @@ export default function Header({ cartCount = 0, onCartClick, onMenuClick, role, 
               </div>
               <div style={{ display: 'flex', flexDirection: 'column' }}>
                 {[
-                  { icon: '📋', label: 'অর্ডার লিস্ট', onClick: () => { setShowProfile(false); onOrdersClick && onOrdersClick(); } },
-                  { icon: '❤️', label: 'আমার Wishlist', onClick: () => setShowProfile(false) },
-                  { icon: '📍', label: 'আমার ঠিকানা', onClick: () => setShowProfile(false) },
-                  { icon: '👤', label: 'Account তথ্য', onClick: () => setShowProfile(false) },
+               
+               { icon: '❤️', label: 'My Wishlist', onClick: () => setShowProfile(false) },
+                { icon: '👤', label: 'My Profile', onClick: () => { setShowProfile(false); window.dispatchEvent(new Event('open-profile')) } }, ...((role === 'admin' || role === 'editor' || role === 'rider' || sellerUser) ? [{ icon: '🛡️', label: 'Staff Profile', hideOnMobile: false, onClick: () => { setShowProfile(false); window.dispatchEvent(new Event('open-staff-profile')) } }] : []),
                 ].map((item, i) => (
                   <button key={i} onClick={item.onClick} style={{ width: '100%', padding: '14px 16px', background: 'none', border: 'none', borderBottom: '1px solid #f3f4f6', textAlign: 'left', cursor: 'pointer', fontSize: '14px', color: '#1f2937', display: 'flex', alignItems: 'center', gap: '12px' }}>
                     <span style={{ fontSize: '18px' }}>{item.icon}</span>
@@ -357,7 +353,7 @@ export default function Header({ cartCount = 0, onCartClick, onMenuClick, role, 
         <span style={{ fontSize: '20px' }}>☰</span>
         <span style={{ fontSize: '10px', color: '#6b7280' }}>Category</span>
       </button>
-    <button onClick={() => setShowProfile(!showProfile)} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px', padding: '8px 16px', position: 'relative' }}>
+    <button onClick={() => { setShowProfile(false); onCartClick && onCartClick(); }} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px', padding: '8px 16px', position: 'relative' }}>
         <span style={{ fontSize: '20px' }}>🛒</span>
         {cartCount > 0 && <span style={{ position: 'absolute', top: '4px', right: '8px', background: '#db2777', color: 'white', fontSize: '10px', width: '16px', height: '16px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 'bold' }}>{cartCount}</span>}
         <span style={{ fontSize: '10px', color: '#6b7280' }}>Cart</span>

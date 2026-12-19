@@ -46,16 +46,41 @@ export default function OrderForm({ cart, branch, total, onSuccess, onBack }) {
     const [nagadNumber, setNagadNumber] = useState(ADMIN_NAGAD);
   const [vehicles, setVehicles] = useState([]);
   useEffect(() => {
-    supabase.rpc('get_active_vehicles').then(({ data }) => {
+   supabase.rpc('get_active_vehicles').then(({ data }) => {
       const list = (data || []).map(r => r.vehicle_number);
       setVehicles(list);
-      // ব্রাউজারে জমা থাকা পুরনো বা ভুল নম্বর বাদ
-      setForm(f => (f.vehicle_number && !list.includes(f.vehicle_number) ? { ...f, vehicle_number: '' } : f));
     });
   }, []);
 
   useEffect(() => {
     fetchPaymentNumbers();
+  }, []);
+
+  // প্রোফাইলই তথ্যের আসল জায়গা: নাম, ঠিকানা, গাড়ির নম্বর সেখান থেকে ভরা
+  useEffect(() => {
+    const token = localStorage.getItem('customer_token');
+    if (!token) return;
+    fetch('/api/customer/me', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token }),
+    })
+      .then(r => r.json())
+      .then(d => {
+        if (!d.ok || !d.customer) return;
+        const c = d.customer;
+        setForm(f => ({
+          ...f,
+          name: c.name || f.name,
+          phone: c.phone || f.phone,
+          email: c.email || f.email,
+          district: c.district || f.district,
+          upazila: c.upazila || f.upazila,
+          address: c.address || f.address,
+          vehicle_number: c.vehicle_number || f.vehicle_number,
+        }));
+      })
+      .catch(() => {});
   }, []);
 
   async function fetchPaymentNumbers() {
