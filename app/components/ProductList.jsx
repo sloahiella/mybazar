@@ -292,7 +292,7 @@ function OrderReceiptModal({ order, onClose, isAdmin = false, embedded = false }
     URL.revokeObjectURL(url);
   }
  return (
-    <div style={embedded ? { width: '100%' } : { position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999, padding: '16px' }}>
+   <div style={embedded ? { position: 'absolute', inset: 0, zIndex: 20, background: 'white', overflowY: 'auto' } : { position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999, padding: '16px' }}>
       <div style={embedded ? { background: 'white', width: '100%' } : { background: 'white', borderRadius: '16px', width: '100%', maxWidth: '680px', maxHeight: '90vh', overflowY: 'auto' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', padding: '16px', borderBottom: '1px solid #e5e7eb', position: 'sticky', top: 0, background: 'white', zIndex: 10 }}>
           <h2 style={{ fontSize: '18px', fontWeight: 'bold', color: '#db2777', margin: 0, whiteSpace: 'nowrap' }}>Order ID: #{order.id}</h2>
@@ -2166,60 +2166,60 @@ const handlePageSelect = (page) => {
     else setSubPageIds([]);
     if (onPageChange) onPageChange(page ? String(page.id) : null);
   };
-   if (showCart) {
-    const inOrders = showCustomerOrders;
-    // কার্ট পুরো বন্ধ করলে অর্ডার লিস্টের অবস্থাও বন্ধ করা, নইলে মূল পাতায় অর্ডার লিস্ট ভেসে ওঠে
+    if (showCart) {
     const closeAll = () => { setShowCustomerOrders(false); setShowCart(false); };
-    const rowBtn = { width: '100%', display: 'flex', alignItems: 'center', gap: '12px', padding: '14px 16px', background: 'white', border: 'none', borderBottom: '1px solid #f3f4f6', cursor: 'pointer', fontSize: '15px', color: '#374151', textAlign: 'left', flexShrink: 0 };
+    const loggedIn = typeof window !== 'undefined' && !!localStorage.getItem('customer_token');
     return (
       <div
         style={{ position: 'fixed', inset: 0, zIndex: 9999, display: 'flex', justifyContent: 'flex-end', background: 'rgba(0,0,0,0.45)' }}
         onClick={closeAll}
       >
+        {/* position: relative আবশ্যক: রসিদ এই প্যানেলের ওপর ভর করে ঢাকে */}
         <div
           onClick={e => e.stopPropagation()}
-          style={{ background: 'white', width: '100%', maxWidth: '380px', height: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxShadow: '-4px 0 24px rgba(0,0,0,0.2)' }}
+          style={{ position: 'relative', background: 'white', width: '100%', maxWidth: '380px', height: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxShadow: '-4px 0 24px rgba(0,0,0,0.2)' }}
         >
-          {/* হেডার: ঝুড়িতে ← কার্ট বন্ধ করে, Order List-এ ← ঝুড়িতে ফেরায় */}
+          {/* হেডার */}
           <div style={{ background: '#df1d75', color: 'white', padding: '0 16px', display: 'flex', alignItems: 'center', gap: '12px', height: '56px', flexShrink: 0 }}>
-            <button onClick={() => (inOrders ? setShowCustomerOrders(false) : closeAll())} style={{ background: 'none', border: 'none', color: 'white', fontSize: '20px', cursor: 'pointer', fontWeight: 'bold' }}>←</button>
-            <h2 style={{ fontSize: '18px', fontWeight: 'bold', margin: 0 }}>{inOrders ? '📦 Order List' : '🛒 আপনার ঝুড়ি'}</h2>
-            {!inOrders && cart.length > 0 && <span style={{ background: 'rgba(255,255,255,0.2)', padding: '4px 10px', borderRadius: '20px', fontSize: '13px' }}>{cart.length} টি</span>}
+            <button onClick={closeAll} style={{ background: 'none', border: 'none', color: 'white', fontSize: '20px', cursor: 'pointer', fontWeight: 'bold' }}>←</button>
+            <h2 style={{ fontSize: '18px', fontWeight: 'bold', margin: 0 }}>🛒 আপনার ঝুড়ি</h2>
+            {cart.length > 0 && <span style={{ background: 'rgba(255,255,255,0.2)', padding: '4px 10px', borderRadius: '20px', fontSize: '13px' }}>{cart.length} টি</span>}
           </div>
 
-          {inOrders ? (
-            // transform থাকায় ভেতরের fixed মডাল এই বাক্সের মধ্যেই আটকে থাকে, ড্রয়ারের বাইরে যায় না
-            <div style={{ flex: 1, minHeight: 0, position: 'relative', overflowY: 'auto', transform: 'translateZ(0)', background: 'white' }}>
-              <OrdersModal onClose={() => setShowCustomerOrders(false)} isAdmin={false} />
-            </div>
-          ) : (
-            <>
-              <button onClick={() => setShowCustomerOrders(true)} style={rowBtn}>
-                <span style={{ fontSize: '18px' }}>📦</span>
-                <span style={{ flex: 1, fontWeight: 600 }}>Order List</span>
-                <span style={{ color: '#9ca3af', fontSize: '18px' }}>›</span>
-              </button>
+          {/* স্ক্রল অংশ: পণ্য (থাকলে) আর তার নিচে সরাসরি অর্ডার তালিকা। এখানে position বা transform দেবেন না */}
+          <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', background: 'white' }}>
+            {cart.length > 0 && (
+              <div className="p-4 space-y-3" style={{ background: '#fdf2f8' }}>
+                {cart.map(item => <CartItem key={`${item.id}-${item.selectedSize}`} item={item} onUpdate={updateCartQty} onRemove={removeFromCart} />)}
+              </div>
+            )}
 
-              {cart.length > 0 && (
-                <>
-                  <div className="p-4 space-y-3" style={{ flex: 1, overflowY: 'auto', minHeight: 0, background: 'white' }}>
-                    {cart.map(item => <CartItem key={`${item.id}-${item.selectedSize}`} item={item} onUpdate={updateCartQty} onRemove={removeFromCart} />)}
-                  </div>
-                  <div style={{ background: 'white', padding: '16px', boxShadow: '0 -4px 12px rgba(0,0,0,0.08)', flexShrink: 0 }}>
-                    {branch?.name === 'lalmohan' && (
-                      <div style={{ background: freeDelivery ? '#f0fdf4' : '#fffbeb', border: `1px solid ${freeDelivery ? '#bbf7d0' : '#fde68a'}`, borderRadius: '10px', padding: '10px 12px', marginBottom: '12px', fontSize: '13px', color: freeDelivery ? '#15803d' : '#92400e', fontWeight: '600', textAlign: 'center' }}>
-                        {deliveryHint}
-                      </div>
-                    )}
-                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '12px' }}>
-                      <span style={{ fontWeight: 'bold', color: '#374151', fontSize: '18px' }}>Total:</span>
-                      <span style={{ fontWeight: 'bold', color: '#db2777', fontSize: '20px' }}>{total.toFixed(0)} Tk</span>
-                    </div>
-                    <button onClick={() => { if (officeOpen) { setShowCart(false); setShowOrder(true); } }} style={{ width: '100%', background: officeOpen ? '#db2777' : '#9ca3af', color: 'white', border: 'none', borderRadius: '12px', padding: '14px', fontSize: '18px', fontWeight: 'bold', cursor: officeOpen ? 'pointer' : 'not-allowed' }}>{officeOpen ? 'অর্ডার করুন' : '🔴 অফিস বন্ধ'}</button>
-                  </div>
-                </>
+            <div style={{ padding: '12px 16px', fontSize: '14px', fontWeight: 'bold', color: '#db2777', borderTop: '1px solid #f3f4f6', borderBottom: '1px solid #f3f4f6', background: 'white' }}>📦 Order List</div>
+
+            {loggedIn ? (
+              <OrdersModal embedded onClose={closeAll} isAdmin={false} />
+            ) : (
+              <div style={{ padding: '24px 16px', textAlign: 'center' }}>
+                <p style={{ color: '#6b7280', fontSize: '14px', margin: '0 0 12px 0' }}>অর্ডার দেখতে আগে লগইন করুন।</p>
+                <button onClick={() => { closeAll(); window.dispatchEvent(new Event('open-login')); }} style={{ background: '#db2777', color: 'white', border: 'none', borderRadius: '10px', padding: '10px 20px', fontSize: '14px', fontWeight: 'bold', cursor: 'pointer' }}>লগইন করুন</button>
+              </div>
+            )}
+          </div>
+
+          {/* নিচের বার: শুধু ঝুড়িতে পণ্য থাকলে */}
+          {cart.length > 0 && (
+            <div style={{ background: 'white', padding: '16px', boxShadow: '0 -4px 12px rgba(0,0,0,0.08)', flexShrink: 0 }}>
+              {branch?.name === 'lalmohan' && (
+                <div style={{ background: freeDelivery ? '#f0fdf4' : '#fffbeb', border: `1px solid ${freeDelivery ? '#bbf7d0' : '#fde68a'}`, borderRadius: '10px', padding: '10px 12px', marginBottom: '12px', fontSize: '13px', color: freeDelivery ? '#15803d' : '#92400e', fontWeight: '600', textAlign: 'center' }}>
+                  {deliveryHint}
+                </div>
               )}
-            </>
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '12px' }}>
+                <span style={{ fontWeight: 'bold', color: '#374151', fontSize: '18px' }}>Total:</span>
+                <span style={{ fontWeight: 'bold', color: '#db2777', fontSize: '20px' }}>{total.toFixed(0)} Tk</span>
+              </div>
+              <button onClick={() => { if (officeOpen) { setShowCart(false); setShowOrder(true); } }} style={{ width: '100%', background: officeOpen ? '#db2777' : '#9ca3af', color: 'white', border: 'none', borderRadius: '12px', padding: '14px', fontSize: '18px', fontWeight: 'bold', cursor: officeOpen ? 'pointer' : 'not-allowed' }}>{officeOpen ? 'অর্ডার করুন' : '🔴 অফিস বন্ধ'}</button>
+            </div>
           )}
         </div>
       </div>

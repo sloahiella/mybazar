@@ -2,27 +2,31 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabaseClient'
 import CustomerAuth from './CustomerAuth'
+
 const Auth: any = CustomerAuth
 const PINK = '#db2777'
-const lock = <span title="এটা বদলানো যায় না" style={{ marginLeft: '6px', fontSize: '11px' }}>🔒</span>
+const lock = <span title="Cannot be changed" style={{ marginLeft: '6px', fontSize: '11px' }}>🔒</span>
 
-function Shell({ title, onClose, children }: { title: string; onClose: () => void; children: any }) {
+// ডানের ছোট ড্রয়ার-প্যানেল: ← মেনুতে ফেরায়, বাইরে চাপলে বন্ধ
+function Shell({ title, onBack, onClose, children }: { title: string; onBack: () => void; onClose: () => void; children: any }) {
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 100000, background: '#fdf2f8', overflowY: 'auto' }}>
-      <div style={{ background: PINK, color: 'white', padding: '16px', display: 'flex', alignItems: 'center', gap: '12px', position: 'sticky', top: 0 }}>
-        <button onClick={onClose} style={{ background: 'none', border: 'none', color: 'white', fontSize: '20px', cursor: 'pointer', fontWeight: 'bold' }}>←</button>
-        <h2 style={{ fontSize: '18px', fontWeight: 'bold', margin: 0 }}>{title}</h2>
+    <div style={{ position: 'fixed', inset: 0, zIndex: 100000, display: 'flex', justifyContent: 'flex-end', background: 'rgba(0,0,0,0.45)' }} onClick={onClose}>
+      <div onClick={e => e.stopPropagation()} style={{ background: '#fdf2f8', width: '100%', maxWidth: '380px', height: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxShadow: '-4px 0 24px rgba(0,0,0,0.2)' }}>
+        <div style={{ background: PINK, color: 'white', padding: '0 16px', display: 'flex', alignItems: 'center', gap: '12px', height: '56px', flexShrink: 0 }}>
+          <button onClick={onBack} aria-label="Back" style={{ background: 'none', border: 'none', color: 'white', fontSize: '20px', cursor: 'pointer', fontWeight: 'bold' }}>←</button>
+          <h2 style={{ fontSize: '17px', fontWeight: 'bold', margin: 0 }}>{title}</h2>
+        </div>
+        <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '12px', display: 'flex', flexDirection: 'column', gap: '10px' }}>{children}</div>
       </div>
-      <div style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px', maxWidth: '560px', margin: '0 auto' }}>{children}</div>
     </div>
   )
 }
 
 function Card({ title, children }: { title: string; children: any }) {
   return (
-    <div style={{ background: 'white', borderRadius: '16px', padding: '16px', boxShadow: '0 1px 4px rgba(0,0,0,0.08)' }}>
-      <h3 style={{ fontWeight: 'bold', color: '#374151', margin: '0 0 12px 0', fontSize: '15px' }}>{title}</h3>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>{children}</div>
+    <div style={{ background: 'white', borderRadius: '12px', padding: '12px', boxShadow: '0 1px 4px rgba(0,0,0,0.08)' }}>
+      <h3 style={{ fontWeight: 'bold', color: '#374151', margin: '0 0 8px 0', fontSize: '14px' }}>{title}</h3>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>{children}</div>
     </div>
   )
 }
@@ -30,13 +34,13 @@ function Card({ title, children }: { title: string; children: any }) {
 function Row({ label, value, locked = true }: { label: string; value: any; locked?: boolean }) {
   return (
     <div>
-      <div style={{ fontSize: '12px', color: '#6b7280', fontWeight: 500 }}>{label}{locked && lock}</div>
-      <div style={{ fontSize: '14px', color: '#111827', padding: '6px 0', borderBottom: '1px solid #f3f4f6', wordBreak: 'break-word' }}>{value || '—'}</div>
+      <div style={{ fontSize: '11px', color: '#6b7280', fontWeight: 500 }}>{label}{locked && lock}</div>
+      <div style={{ fontSize: '13px', color: '#111827', padding: '4px 0', borderBottom: '1px solid #f3f4f6', wordBreak: 'break-word' }}>{value || '—'}</div>
     </div>
   )
 }
 
-function CustomerProfile({ onClose }: { onClose: () => void }) {
+function CustomerProfile({ onBack, onClose }: { onBack: () => void; onClose: () => void }) {
   const [c, setC] = useState<any>(null)
   const [address, setAddress] = useState('')
   const [vehicle, setVehicle] = useState('')
@@ -46,14 +50,14 @@ function CustomerProfile({ onClose }: { onClose: () => void }) {
 
   useEffect(() => {
     const token = localStorage.getItem('customer_token')
-    if (!token) { setMsg('প্রোফাইল দেখতে আগে লগইন করুন।'); setLoading(false); return }
+    if (!token) { setMsg('Please log in to view your profile.'); setLoading(false); return }
     fetch('/api/customer/me', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }) })
       .then(r => r.json())
       .then(d => {
         if (d.ok) { setC(d.customer); setAddress(d.customer.address || ''); setVehicle(d.customer.vehicle_number || '') }
-        else setMsg(d.message || 'তথ্য আনা যায়নি')
+        else setMsg(d.message || 'Could not load your details')
       })
-      .catch(() => setMsg('নেটওয়ার্ক সমস্যা, আবার চেষ্টা করুন'))
+      .catch(() => setMsg('Network problem, please try again'))
       .finally(() => setLoading(false))
   }, [])
 
@@ -69,52 +73,52 @@ function CustomerProfile({ onClose }: { onClose: () => void }) {
       const d = await res.json()
       if (d.ok) {
         setC(d.customer); setAddress(d.customer.address || ''); setVehicle(d.customer.vehicle_number || '')
-        // অর্ডার ফর্ম আর পুরনো কোডের জন্য ব্রাউজারেও জমা
         localStorage.setItem('customer_address', d.customer.address || '')
         localStorage.setItem('customer_vehicle', d.customer.vehicle_number || '')
-        setMsg('✅ সেভ হয়েছে')
-      } else setMsg('⚠️ ' + (d.message || 'সেভ করা যায়নি'))
-    } catch (e) { setMsg('⚠️ নেটওয়ার্ক সমস্যা, আবার চেষ্টা করুন') }
+        setMsg('✅ Saved')
+      } else setMsg('⚠️ ' + (d.message || 'Could not save'))
+    } catch (e) { setMsg('⚠️ Network problem, please try again') }
     setSaving(false)
   }
 
-  const inp: any = { border: '2px solid #fbcfe8', borderRadius: '10px', padding: '8px 12px', width: '100%', fontSize: '14px', boxSizing: 'border-box', outline: 'none', color: '#1f2937', background: 'white' }
+  const inp: any = { border: '2px solid #fbcfe8', borderRadius: '8px', padding: '7px 10px', width: '100%', fontSize: '13px', boxSizing: 'border-box', outline: 'none', color: '#1f2937', background: 'white' }
+  const lbl: any = { fontSize: '11px', color: '#6b7280', fontWeight: 500 }
 
   return (
-    <Shell title="👤 আমার প্রোফাইল" onClose={onClose}>
-      {loading && <p style={{ textAlign: 'center', color: '#9ca3af' }}>লোড হচ্ছে...</p>}
-      {!loading && !c && <p style={{ textAlign: 'center', color: '#dc2626' }}>{msg}</p>}
+    <Shell title="My Profile" onBack={onBack} onClose={onClose}>
+      {loading && <p style={{ textAlign: 'center', color: '#9ca3af', fontSize: '13px' }}>Loading...</p>}
+      {!loading && !c && <p style={{ textAlign: 'center', color: '#dc2626', fontSize: '13px' }}>{msg}</p>}
       {c && (
         <>
-          <Card title="Account তথ্য">
-            <Row label="নাম" value={c.name} />
-            <Row label="ফোন নম্বর" value={c.phone} />
-            <Row label="ইমেইল" value={c.email} />
-            <Row label="জেলা" value={c.district} />
-            <Row label="উপজেলা" value={c.upazila} />
+          <Card title="Account Info">
+            <Row label="Name" value={c.name} />
+            <Row label="Phone" value={c.phone} />
+            <Row label="Email" value={c.email} />
+            <Row label="District" value={c.district} />
+            <Row label="Upazila" value={c.upazila} />
           </Card>
-          <Card title="আমার ঠিকানা">
+          <Card title="Address">
             <div>
-              <label style={{ fontSize: '12px', color: '#6b7280', fontWeight: 500 }}>বিস্তারিত ঠিকানা *</label>
-              <textarea value={address} onChange={e => setAddress(e.target.value)} rows={3} placeholder="গ্রাম/মহল্লা, বাড়ির নাম/নম্বর" style={{ ...inp, resize: 'none' }} />
+              <label style={lbl}>Detailed address *</label>
+              <textarea value={address} onChange={e => setAddress(e.target.value)} rows={2} placeholder="Village / area, house name or number" style={{ ...inp, resize: 'none' }} />
             </div>
             <div>
-              <label style={{ fontSize: '12px', color: '#6b7280', fontWeight: 500 }}>গাড়ির নম্বর (লালমোহনের জন্য)</label>
-              <input value={vehicle} onChange={e => setVehicle(e.target.value)} placeholder="যেমন: 2" autoComplete="off" style={inp} />
+              <label style={lbl}>Vehicle number (for Lalmohan)</label>
+              <input value={vehicle} onChange={e => setVehicle(e.target.value)} placeholder="e.g. 2" autoComplete="off" style={inp} />
             </div>
-            <button onClick={save} disabled={saving} style={{ background: PINK, color: 'white', border: 'none', borderRadius: '12px', padding: '12px', fontSize: '15px', fontWeight: 'bold', cursor: 'pointer', opacity: saving ? 0.5 : 1 }}>
-              {saving ? 'সেভ হচ্ছে...' : 'সেভ করুন'}
+            <button onClick={save} disabled={saving} style={{ background: PINK, color: 'white', border: 'none', borderRadius: '10px', padding: '10px', fontSize: '14px', fontWeight: 'bold', cursor: 'pointer', opacity: saving ? 0.5 : 1 }}>
+              {saving ? 'Saving...' : 'Save'}
             </button>
-            {msg && <p style={{ margin: 0, fontSize: '13px', color: msg.startsWith('✅') ? '#15803d' : '#dc2626' }}>{msg}</p>}
+            {msg && <p style={{ margin: 0, fontSize: '12px', color: msg.startsWith('✅') ? '#15803d' : '#dc2626' }}>{msg}</p>}
           </Card>
-          <p style={{ fontSize: '12px', color: '#6b7280', textAlign: 'center', margin: 0 }}>🔒 চিহ্নিত তথ্য বদলাতে চাইলে আমাদের জানান।</p>
+          <p style={{ fontSize: '11px', color: '#6b7280', textAlign: 'center', margin: 0 }}>🔒 Locked details cannot be changed here. Contact us if they need updating.</p>
         </>
       )}
     </Shell>
   )
 }
 
-function StaffProfile({ onClose }: { onClose: () => void }) {
+function StaffProfile({ onBack, onClose }: { onBack: () => void; onClose: () => void }) {
   const [d, setD] = useState<any>(null)
   const [msg, setMsg] = useState('')
   const [loading, setLoading] = useState(true)
@@ -122,49 +126,49 @@ function StaffProfile({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     (async () => {
       const { data: { session } } = await supabase.auth.getSession()
-      if (!session?.access_token) { setMsg('প্রোফাইল দেখতে আগে স্টাফ হিসেবে লগইন করুন।'); setLoading(false); return }
+      if (!session?.access_token) { setMsg('Please log in as staff to view your profile.'); setLoading(false); return }
       try {
         const res = await fetch('/api/staff/me', { method: 'POST', headers: { Authorization: `Bearer ${session.access_token}` } })
         const j = await res.json()
-        if (j.ok) setD(j); else setMsg(j.message || 'তথ্য আনা যায়নি')
-      } catch (e) { setMsg('নেটওয়ার্ক সমস্যা, আবার চেষ্টা করুন') }
+        if (j.ok) setD(j); else setMsg(j.message || 'Could not load your details')
+      } catch (e) { setMsg('Network problem, please try again') }
       setLoading(false)
     })()
   }, [])
 
-  const status = (blocked: boolean, approved = true) => blocked ? '⛔ ব্লক করা' : approved ? '✅ চালু' : '⏳ অনুমোদনের অপেক্ষায়'
+  const status = (blocked: boolean, approved = true) => blocked ? '⛔ Blocked' : approved ? '✅ Active' : '⏳ Pending approval'
 
   return (
-    <Shell title="👤 আমার প্রোফাইল" onClose={onClose}>
-      {loading && <p style={{ textAlign: 'center', color: '#9ca3af' }}>লোড হচ্ছে...</p>}
-      {!loading && !d && <p style={{ textAlign: 'center', color: '#dc2626' }}>{msg}</p>}
+    <Shell title="Staff Profile" onBack={onBack} onClose={onClose}>
+      {loading && <p style={{ textAlign: 'center', color: '#9ca3af', fontSize: '13px' }}>Loading...</p>}
+      {!loading && !d && <p style={{ textAlign: 'center', color: '#dc2626', fontSize: '13px' }}>{msg}</p>}
       {d && (
         <>
-          <Card title="লগইন তথ্য">
-            <Row label="ইমেইল" value={d.email} />
-            <div style={{ fontSize: '13px' }}><a href="/forgot-password" style={{ color: PINK }}>পাসওয়ার্ড ভুলে গেছেন? বদলান</a></div>
+          <Card title="Login Info">
+            <Row label="Email" value={d.email} />
+            <div style={{ fontSize: '12px' }}><a href="/forgot-password" style={{ color: PINK }}>Forgot your password? Reset it</a></div>
           </Card>
-          {d.isAdmin && <Card title="👑 অ্যাডমিন"><Row label="ভূমিকা" value="অ্যাডমিন" /></Card>}
+          {d.isAdmin && <Card title="👑 Admin"><Row label="Role" value="Admin" /></Card>}
           {d.riders.map((r: any, i: number) => (
-            <Card key={'r' + i} title="🏍️ রাইডার">
-              <Row label="নাম" value={r.name} /><Row label="ফোন" value={r.phone} /><Row label="ঠিকানা" value={r.address} />
-              <Row label="গাড়ির নম্বর" value={r.vehicle_number} /><Row label="অবস্থা" value={status(r.is_blocked, r.is_approved)} />
+            <Card key={'r' + i} title="🏍️ Rider">
+              <Row label="Name" value={r.name} /><Row label="Phone" value={r.phone} /><Row label="Address" value={r.address} />
+              <Row label="Vehicle number" value={r.vehicle_number} /><Row label="Status" value={status(r.is_blocked, r.is_approved)} />
             </Card>
           ))}
           {d.editors.map((e: any, i: number) => (
-            <Card key={'e' + i} title="✏️ এডিটর">
-              <Row label="নাম" value={e.name} /><Row label="ফোন" value={e.phone} /><Row label="ঠিকানা" value={e.address} />
-              <Row label="নির্ধারিত পেজ" value={e.page_name} /><Row label="অবস্থা" value={status(e.is_blocked)} />
+            <Card key={'e' + i} title="✏️ Editor">
+              <Row label="Name" value={e.name} /><Row label="Phone" value={e.phone} /><Row label="Address" value={e.address} />
+              <Row label="Assigned page" value={e.page_name} /><Row label="Status" value={status(e.is_blocked)} />
             </Card>
           ))}
           {d.seller && (
-            <Card title="🏪 সেলার">
-              <Row label="দোকানের নাম" value={d.seller.shop_name} /><Row label="নাম" value={d.seller.name} /><Row label="ফোন" value={d.seller.phone} />
-              <Row label="ঠিকানা" value={d.seller.address} /><Row label="শাখা" value={d.seller.branch_name} /><Row label="বিকাশ" value={d.seller.bkash_number} />
-              <Row label="অবস্থা" value={status(d.seller.is_blocked, d.seller.is_approved)} />
+            <Card title="🏪 Seller">
+              <Row label="Shop name" value={d.seller.shop_name} /><Row label="Name" value={d.seller.name} /><Row label="Phone" value={d.seller.phone} />
+              <Row label="Address" value={d.seller.address} /><Row label="Branch" value={d.seller.branch_name} /><Row label="bKash" value={d.seller.bkash_number} />
+              <Row label="Status" value={status(d.seller.is_blocked, d.seller.is_approved)} />
             </Card>
           )}
-          <p style={{ fontSize: '12px', color: '#6b7280', textAlign: 'center', margin: 0 }}>🔒 তথ্য বদলাতে অ্যাডমিনকে জানান।</p>
+          <p style={{ fontSize: '11px', color: '#6b7280', textAlign: 'center', margin: 0 }}>🔒 Ask the admin to change your details.</p>
         </>
       )}
     </Shell>
@@ -172,11 +176,11 @@ function StaffProfile({ onClose }: { onClose: () => void }) {
 }
 
 export default function ProfileHost() {
- const [open, setOpen] = useState<'' | 'customer' | 'staff' | 'login'>('')
+  const [open, setOpen] = useState<'' | 'customer' | 'staff' | 'login'>('')
 
   useEffect(() => {
     const a = () => {
-        if (!localStorage.getItem('customer_token')) {
+      if (!localStorage.getItem('customer_token')) {
         const r = localStorage.getItem('role')
         if (r === 'admin' || r === 'editor' || r === 'rider' || r === 'seller') { setOpen('staff'); return }
         setOpen('login'); return
@@ -184,14 +188,21 @@ export default function ProfileHost() {
       setOpen('customer')
     }
     const b = () => setOpen('staff')
+    const c = () => setOpen('login')
     window.addEventListener('open-profile', a)
     window.addEventListener('open-staff-profile', b)
-    const c = () => setOpen('login')
-window.addEventListener('open-login', c)
- return () => { window.removeEventListener('open-profile', a); window.removeEventListener('open-staff-profile', b); window.removeEventListener('open-login', c) }
+    window.addEventListener('open-login', c)
+    return () => {
+      window.removeEventListener('open-profile', a)
+      window.removeEventListener('open-staff-profile', b)
+      window.removeEventListener('open-login', c)
+    }
   }, [])
 
- if (open === 'customer') return <CustomerProfile onClose={() => setOpen('')} />
+  // ← চাপলে প্যানেল বন্ধ হয়ে মেনু-ড্রয়ার আবার খোলে (Header-এ ২ঘ ধাপ বসালে)
+  const backToMenu = () => { setOpen(''); window.dispatchEvent(new Event('open-menu')) }
+
+  if (open === 'customer') return <CustomerProfile onBack={backToMenu} onClose={() => setOpen('')} />
   if (open === 'login') return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 10000, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}>
       <div style={{ background: 'white', borderRadius: '16px', width: '100%', maxWidth: '420px', maxHeight: '90vh', overflowY: 'auto', position: 'relative', padding: '16px' }}>
@@ -200,6 +211,6 @@ window.addEventListener('open-login', c)
       </div>
     </div>
   )
-  if (open === 'staff') return <StaffProfile onClose={() => setOpen('')} />
+  if (open === 'staff') return <StaffProfile onBack={backToMenu} onClose={() => setOpen('')} />
   return null
 }

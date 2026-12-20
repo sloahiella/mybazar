@@ -209,8 +209,8 @@ export default function Header({ cartCount = 0, onCartClick, onMenuClick, role, 
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column' }}>
                       {[
-                       { icon: '❤️', label: 'আমার Wishlist', hideOnMobile: true, onClick: () => setShowProfile(false) },
-                        { icon: '👤', label: 'আমার প্রোফাইল', onClick: () => { setShowProfile(false); window.dispatchEvent(new Event('open-profile')) } }, ...((role === 'admin' || role === 'editor' || role === 'rider' || sellerUser) ? [{ icon: '🛡️', label: 'স্টাফ প্রোফাইল', hideOnMobile: false, onClick: () => { setShowProfile(false); window.dispatchEvent(new Event('open-staff-profile')) } }] : []),
+                       { icon: '❤️', label: 'My Wishlist', hideOnMobile: true, onClick: () => setShowProfile(false) },
+                        { icon: '👤', label: 'MY PROFILE', onClick: () => { setShowProfile(false); window.dispatchEvent(new Event('open-profile')) } }, ...((role === 'admin' || role === 'editor' || role === 'rider' || sellerUser) ? [{ icon: '🛡️', label: 'স্টাফ প্রোফাইল', hideOnMobile: false, onClick: () => { setShowProfile(false); window.dispatchEvent(new Event('open-staff-profile')) } }] : []),
                       ].filter((item: any) => !(isMobile && item.hideOnMobile)).map((item: any, i: number) => (
                         <button key={i} onClick={item.onClick} style={{ width: '100%', padding: '14px 16px', background: 'none', border: 'none', borderBottom: '1px solid #f3f4f6', textAlign: 'left', cursor: 'pointer', fontSize: '14px', color: '#1f2937', display: 'flex', alignItems: 'center', gap: '12px' }}>
                           <span style={{ fontSize: '18px' }}>{item.icon}</span>
@@ -219,7 +219,7 @@ export default function Header({ cartCount = 0, onCartClick, onMenuClick, role, 
                       ))}
                       <button onClick={handleLogout} style={{ width: '100%', padding: '14px 16px', background: 'none', border: 'none', borderTop: '1px solid #e5e7eb', textAlign: 'left', cursor: 'pointer', fontSize: '14px', color: '#ef4444', display: 'flex', alignItems: 'center', gap: '12px', marginTop: '8px' }}>
                         <span style={{ fontSize: '18px' }}>🚪</span>
-                        লগআউট
+                        LOGOUT
                       </button>
                     </div>
                   </>
@@ -262,9 +262,8 @@ export default function Header({ cartCount = 0, onCartClick, onMenuClick, role, 
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column' }}>
                       {[
-                       
-                        { icon: '❤️', label: 'আমার Wishlist', onClick: () => setShowProfile(false) },
-                        { icon: '👤', label: 'আমার প্রোফাইল', onClick: () => { setShowProfile(false); window.dispatchEvent(new Event('open-profile')) } }, ...((role === 'admin' || role === 'editor' || role === 'rider' || sellerUser) ? [{ icon: '🛡️', label: 'স্টাফ প্রোফাইল', hideOnMobile: false, onClick: () => { setShowProfile(false); window.dispatchEvent(new Event('open-staff-profile')) } }] : []),
+                       { icon: '👤', label: 'My Profile', onClick: () => { setShowProfile(false); window.dispatchEvent(new Event('open-profile')) } }, ...((role === 'admin' || role === 'editor' || role === 'rider' || sellerUser) ? [{ icon: '🛡️', label: 'Staff Profile', hideOnMobile: false, onClick: () => { setShowProfile(false); window.dispatchEvent(new Event('open-staff-profile')) } }] : []),
+                     { icon: '❤️', label: 'My Wishlist', hideOnMobile: true, onClick: () => setShowProfile(false) },
                       ].map((item, i) => (
                         <button key={i} onClick={item.onClick} style={{ width: '100%', padding: '14px 16px', background: 'none', border: 'none', borderBottom: '1px solid #f3f4f6', textAlign: 'left', cursor: 'pointer', fontSize: '14px', color: '#1f2937', display: 'flex', alignItems: 'center', gap: '12px' }}>
                           <span style={{ fontSize: '18px' }}>{item.icon}</span>
@@ -273,7 +272,7 @@ export default function Header({ cartCount = 0, onCartClick, onMenuClick, role, 
                       ))}
                       <button onClick={handleLogout} style={{ width: '100%', padding: '14px 16px', background: 'none', border: 'none', borderTop: '1px solid #e5e7eb', textAlign: 'left', cursor: 'pointer', fontSize: '14px', color: '#ef4444', display: 'flex', alignItems: 'center', gap: '12px', marginTop: '8px' }}>
                         <span style={{ fontSize: '18px' }}>🚪</span>
-                        লগআউট
+                        LOGOUT
                       </button>
                     </div>
                   </>
@@ -325,7 +324,7 @@ export default function Header({ cartCount = 0, onCartClick, onMenuClick, role, 
                 ))}
                 <button onClick={handleLogout} style={{ width: '100%', padding: '14px 16px', background: 'none', border: 'none', borderTop: '1px solid #e5e7eb', textAlign: 'left', cursor: 'pointer', fontSize: '14px', color: '#ef4444', display: 'flex', alignItems: 'center', gap: '12px', marginTop: '8px' }}>
                   <span style={{ fontSize: '18px' }}>🚪</span>
-                  লগআউট
+                  LOGOUT
                 </button>
               </div>
             </>
