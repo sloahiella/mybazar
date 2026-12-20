@@ -1,7 +1,8 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabaseClient'
-
+import CustomerAuth from './CustomerAuth'
+const Auth: any = CustomerAuth
 const PINK = '#db2777'
 const lock = <span title="এটা বদলানো যায় না" style={{ marginLeft: '6px', fontSize: '11px' }}>🔒</span>
 
@@ -171,24 +172,34 @@ function StaffProfile({ onClose }: { onClose: () => void }) {
 }
 
 export default function ProfileHost() {
-  const [open, setOpen] = useState<'' | 'customer' | 'staff'>('')
+ const [open, setOpen] = useState<'' | 'customer' | 'staff' | 'login'>('')
 
   useEffect(() => {
     const a = () => {
         if (!localStorage.getItem('customer_token')) {
         const r = localStorage.getItem('role')
         if (r === 'admin' || r === 'editor' || r === 'rider' || r === 'seller') { setOpen('staff'); return }
-        alert('প্রোফাইল দেখতে আগে লগইন করুন।'); return
+        setOpen('login'); return
       }
       setOpen('customer')
     }
     const b = () => setOpen('staff')
     window.addEventListener('open-profile', a)
     window.addEventListener('open-staff-profile', b)
-    return () => { window.removeEventListener('open-profile', a); window.removeEventListener('open-staff-profile', b) }
+    const c = () => setOpen('login')
+window.addEventListener('open-login', c)
+ return () => { window.removeEventListener('open-profile', a); window.removeEventListener('open-staff-profile', b); window.removeEventListener('open-login', c) }
   }, [])
 
-  if (open === 'customer') return <CustomerProfile onClose={() => setOpen('')} />
+ if (open === 'customer') return <CustomerProfile onClose={() => setOpen('')} />
+  if (open === 'login') return (
+    <div style={{ position: 'fixed', inset: 0, zIndex: 10000, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}>
+      <div style={{ background: 'white', borderRadius: '16px', width: '100%', maxWidth: '420px', maxHeight: '90vh', overflowY: 'auto', position: 'relative', padding: '16px' }}>
+        <button onClick={() => setOpen('')} style={{ position: 'sticky', top: 0, float: 'right', background: '#f3f4f6', border: 'none', borderRadius: '50%', width: '32px', height: '32px', cursor: 'pointer', fontWeight: 'bold' }}>✕</button>
+        <Auth onSuccess={() => setOpen('')} />
+      </div>
+    </div>
+  )
   if (open === 'staff') return <StaffProfile onClose={() => setOpen('')} />
   return null
 }

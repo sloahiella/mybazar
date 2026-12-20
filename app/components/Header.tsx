@@ -179,7 +179,7 @@ export default function Header({ cartCount = 0, onCartClick, onMenuClick, role, 
           </button>
         )}
 
-        <button onClick={onCartClick} style={{ background: 'none', border: 'none', color: 'white', cursor: 'pointer', padding: '8px', display: isMobile ? 'none' : 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px' }}>
+       <button onClick={() => setShowProfile(!showProfile)} style={{ background: 'none', border: 'none', color: 'white', cursor: 'pointer', padding: '8px', display: isMobile ? 'none' : 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px' }}>
           <div style={{ width: '28px', height: '28px', borderRadius: '50%', overflow: 'hidden', background: customerName ? '#fbbf24' : 'rgba(255,255,255,0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: customerName ? '14px' : '18px', fontWeight: 'bold', color: customerName ? '#111' : 'white' }}>
             {customerAvatar ? <img src={customerAvatar} alt="avatar" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : customerName ? customerName[0].toUpperCase() : '👤'}
           </div>
@@ -236,7 +236,7 @@ export default function Header({ cartCount = 0, onCartClick, onMenuClick, role, 
               <div onClick={() => setShowProfile(false)} style={{ position: 'fixed', inset: 0, zIndex: -1 }} />
             </div>
           )}
-          <button onClick={() => setShowProfile(!showProfile)} style={{ background: 'none', border: 'none', color: 'white', cursor: 'pointer', padding: '8px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px' }}>
+         <button onClick={() => { setShowProfile(false); onCartClick && onCartClick(); }} style={{ background: 'none', border: 'none', color: 'white', cursor: 'pointer', padding: '8px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px', position: 'relative' }}>
             <span style={{ fontSize: '20px' }}>🛒</span>
             {cartCount > 0 && (
               <span style={{ position: 'absolute', top: '2px', right: '2px', background: '#fbbf24', color: '#111', fontSize: '10px', width: '16px', height: '16px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 'bold' }}>{cartCount}</span>
@@ -281,7 +281,7 @@ export default function Header({ cartCount = 0, onCartClick, onMenuClick, role, 
                   <div style={{ padding: '32px 16px', textAlign: 'center' }}>
                     <div style={{ fontSize: '48px', marginBottom: '16px' }}>👤</div>
                     <p style={{ fontSize: '16px', color: '#374151', marginBottom: '16px' }}>লগইন করুন</p>
-                    <button onClick={() => { setShowProfile(false); onCartClick && onCartClick(); }} style={{ background: PINK, color: 'white', border: 'none', borderRadius: '12px', padding: '12px 24px', fontSize: '14px', fontWeight: 'bold', cursor: 'pointer' }}>
+                   <button onClick={() => { setShowProfile(false); if (typeof window !== 'undefined') { window.dispatchEvent(new Event(localStorage.getItem('customer_token') ? 'open-profile' : 'open-login')); } }} style={{ background: PINK, color: 'white', border: 'none', borderRadius: '12px', padding: '12px 24px', fontSize: '14px', fontWeight: 'bold', cursor: 'pointer' }}>
                       🔑 লগইন করুন
                     </button>
                   </div>
@@ -333,7 +333,7 @@ export default function Header({ cartCount = 0, onCartClick, onMenuClick, role, 
             <div style={{ padding: '32px 16px', textAlign: 'center' }}>
               <div style={{ fontSize: '48px', marginBottom: '16px' }}>👤</div>
               <p style={{ fontSize: '16px', color: '#374151', marginBottom: '16px' }}>লগইন করুন</p>
-              <button onClick={() => { setShowProfile(false); onCartClick && onCartClick(); }} style={{ background: PINK, color: 'white', border: 'none', borderRadius: '12px', padding: '12px 24px', fontSize: '14px', fontWeight: 'bold', cursor: 'pointer' }}>
+             <button onClick={() => { setShowProfile(false); if (typeof window !== 'undefined') { window.dispatchEvent(new Event(localStorage.getItem('customer_token') ? 'open-profile' : 'open-login')); } }} style={{ background: PINK, color: 'white', border: 'none', borderRadius: '12px', padding: '12px 24px', fontSize: '14px', fontWeight: 'bold', cursor: 'pointer' }}>
                 🔑 লগইন করুন
               </button>
             </div>
