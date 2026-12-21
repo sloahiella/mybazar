@@ -203,11 +203,16 @@ export default function ProfileHost() {
   const backToMenu = () => { setOpen(''); window.dispatchEvent(new Event('open-menu')) }
 
   if (open === 'customer') return <CustomerProfile onBack={backToMenu} onClose={() => setOpen('')} />
-  if (open === 'login') return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 10000, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}>
-      <div style={{ background: 'white', borderRadius: '16px', width: '100%', maxWidth: '420px', maxHeight: '90vh', overflowY: 'auto', position: 'relative', padding: '16px' }}>
-        <button onClick={() => setOpen('')} style={{ position: 'sticky', top: 0, float: 'right', background: '#f3f4f6', border: 'none', borderRadius: '50%', width: '32px', height: '32px', cursor: 'pointer', fontWeight: 'bold' }}>✕</button>
-        <Auth onSuccess={() => setOpen('')} />
+   if (open === 'login') return (
+    <div style={{ position: 'fixed', inset: 0, zIndex: 10000, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '12px' }}>
+      <style>{`
+        .auth-modal-body > * { min-height: 0 !important; height: auto !important; margin: 0 !important; }
+      `}</style>
+      <div style={{ position: 'relative', width: '100%', maxWidth: '420px', maxHeight: '92vh', overflowY: 'auto', overflowX: 'hidden', borderRadius: '16px', background: '#fdf2f8', boxShadow: '0 10px 40px rgba(0,0,0,0.3)' }}>
+        <button onClick={() => setOpen('')} aria-label="Close" style={{ position: 'absolute', top: '8px', right: '8px', zIndex: 5, background: 'white', border: 'none', borderRadius: '50%', width: '32px', height: '32px', cursor: 'pointer', fontWeight: 'bold', boxShadow: '0 1px 4px rgba(0,0,0,0.2)' }}>✕</button>
+        <div className="auth-modal-body">
+          <Auth onSuccess={() => setOpen('')} />
+        </div>
       </div>
     </div>
   )

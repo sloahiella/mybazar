@@ -287,8 +287,8 @@ export default function CustomerAuth({ onSuccess }) {
     setLoading(false);
   }
   return (
-    <div style={{ minHeight: '100vh', background: '#fdf2f8', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}>
-      <div style={{ background: 'white', borderRadius: '20px', boxShadow: '0 4px 20px rgba(219,39,119,0.15)', padding: '32px', maxWidth: '400px', width: '100%' }}>
+    <div style={{ minHeight: '100%', background: '#fdf2f8', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '8px' }}>
+      <div style={{ background: 'white', borderRadius: '20px', boxShadow: '0 4px 20px rgba(219,39,119,0.15)', padding: '24px 20px', maxWidth: '400px', width: '100%' }}>
         <div style={{ textAlign: 'center', marginBottom: '24px' }}>
           <h1 style={{ fontSize: '24px', fontWeight: 'bold', color: '#db2777', margin: '0 0 8px 0' }}>🛒 সোহেল মার্ট</h1>
           <p style={{ fontSize: '14px', color: '#6b7280', margin: 0 }}>মাই বাজার</p>
