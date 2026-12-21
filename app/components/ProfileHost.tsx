@@ -75,7 +75,7 @@ function CustomerProfile({ onBack, onClose }: { onBack: () => void; onClose: () 
         setC(d.customer); setAddress(d.customer.address || ''); setVehicle(d.customer.vehicle_number || '')
         localStorage.setItem('customer_address', d.customer.address || '')
         localStorage.setItem('customer_vehicle', d.customer.vehicle_number || '')
-        setMsg('✅ Saved')
+        setMsg('✅ সেভ হয়েছে')
       } else setMsg('⚠️ ' + (d.message || 'Could not save'))
     } catch (e) { setMsg('⚠️ Network problem, please try again') }
     setSaving(false)
@@ -99,19 +99,19 @@ function CustomerProfile({ onBack, onClose }: { onBack: () => void; onClose: () 
           </Card>
           <Card title="Address">
             <div>
-              <label style={lbl}>Detailed address *</label>
-              <textarea value={address} onChange={e => setAddress(e.target.value)} rows={2} placeholder="Village / area, house name or number" style={{ ...inp, resize: 'none' }} />
+              <label style={lbl}>বিস্তারিত ঠিকানা *</label>
+              <textarea value={address} onChange={e => setAddress(e.target.value)} rows={2} placeholder="গ্রাম/মহল্লা, বাড়ির নাম/নম্বর" style={{ ...inp, resize: 'none' }} />
             </div>
             <div>
-              <label style={lbl}>Vehicle number (for Lalmohan)</label>
-              <input value={vehicle} onChange={e => setVehicle(e.target.value)} placeholder="e.g. 2" autoComplete="off" style={inp} />
+              <label style={lbl}>গাড়ির নম্বর (লালমোহনের জন্য)</label>
+              <input value={vehicle} onChange={e => setVehicle(e.target.value)} placeholder="যেমন: 2" autoComplete="off" style={inp} />
             </div>
             <button onClick={save} disabled={saving} style={{ background: PINK, color: 'white', border: 'none', borderRadius: '10px', padding: '10px', fontSize: '14px', fontWeight: 'bold', cursor: 'pointer', opacity: saving ? 0.5 : 1 }}>
-              {saving ? 'Saving...' : 'Save'}
+              {saving ? 'সেভ হচ্ছে...' : 'সেভ করুন'}
             </button>
             {msg && <p style={{ margin: 0, fontSize: '12px', color: msg.startsWith('✅') ? '#15803d' : '#dc2626' }}>{msg}</p>}
           </Card>
-          <p style={{ fontSize: '11px', color: '#6b7280', textAlign: 'center', margin: 0 }}>🔒 Locked details cannot be changed here. Contact us if they need updating.</p>
+          <p style={{ fontSize: '11px', color: '#6b7280', textAlign: 'center', margin: 0 }}>🔒 চিহ্নিত তথ্য এখানে বদলানো যায় না। বদলাতে চাইলে আমাদের জানান।</p>
         </>
       )}
     </Shell>
@@ -213,4 +213,4 @@ export default function ProfileHost() {
   )
   if (open === 'staff') return <StaffProfile onBack={backToMenu} onClose={() => setOpen('')} />
   return null
-}
+}label: 'My Profile'
