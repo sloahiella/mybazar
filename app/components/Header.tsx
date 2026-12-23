@@ -197,14 +197,14 @@ export default function Header({ cartCount = 0, onCartClick, onMenuClick, role, 
               <div style={{ background: 'white', width: '280px', height: '100%', overflowY: 'auto', boxShadow: '-4px 0 20px rgba(0,0,0,0.15)' }}>
                 {customerPhone ? (
                   <>
-                    <div style={{ background: PINK, padding: '24px 16px', display: 'flex', alignItems: 'center', gap: '12px' }}>
-                      <button onClick={() => setShowProfile(false)} style={{ background: 'none', border: 'none', color: 'white', fontSize: '22px', cursor: 'pointer', marginRight: '4px' }}>←</button>
-                      <div style={{ width: '56px', height: '56px', borderRadius: '50%', overflow: 'hidden', background: '#fbbf24', flexShrink: 0 }}>
-                        {customerAvatar ? <img src={customerAvatar} alt="avatar" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '24px', fontWeight: 'bold', color: '#111' }}>{customerName?.[0]?.toUpperCase()}</div>}
+                    <div style={{ background: PINK, padding: '0 12px', height: '56px', display: 'flex', alignItems: 'center', gap: '10px', flexShrink: 0 }}>
+                      <button onClick={() => setShowProfile(false)} style={{ background: 'none', border: 'none', color: 'white', fontSize: '20px', cursor: 'pointer', padding: 0, lineHeight: 1 }}>←</button>
+                      <div style={{ width: '34px', height: '34px', borderRadius: '50%', overflow: 'hidden', background: '#fbbf24', flexShrink: 0 }}>
+                        {customerAvatar ? <img src={customerAvatar} alt="avatar" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '15px', fontWeight: 'bold', color: '#111' }}>{customerName?.[0]?.toUpperCase()}</div>}
                       </div>
-                      <div>
-                       <p style={{ fontWeight: 'bold', color: 'white', margin: 0, fontSize: '16px' }}>{customerName}</p>
-                        <p style={{ color: 'rgba(255,255,255,0.8)', margin: '4px 0 0 0', fontSize: '12px' }}>{customerPhone}</p>
+                      <div style={{ minWidth: 0, lineHeight: 1.25 }}>
+                        <p style={{ fontWeight: 'bold', color: 'white', margin: 0, fontSize: '14px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{customerName}</p>
+                        <p style={{ color: 'rgba(255,255,255,0.85)', margin: 0, fontSize: '11px' }}>{customerPhone}</p>
                       </div>
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column' }}>
@@ -302,14 +302,14 @@ export default function Header({ cartCount = 0, onCartClick, onMenuClick, role, 
         <div style={{ background: 'white', width: '280px', height: '100%', overflowY: 'auto', boxShadow: '-4px 0 20px rgba(0,0,0,0.15)' }}>
           {customerPhone ? (
             <>
-              <div style={{ background: PINK, padding: '24px 16px', display: 'flex', alignItems: 'center', gap: '12px' }}>
-                <button onClick={() => setShowProfile(false)} style={{ background: 'none', border: 'none', color: 'white', fontSize: '22px', cursor: 'pointer', marginRight: '4px' }}>←</button>
-                <div style={{ width: '56px', height: '56px', borderRadius: '50%', overflow: 'hidden', background: '#fbbf24', flexShrink: 0 }}>
-                  {customerAvatar ? <img src={customerAvatar} alt="avatar" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '24px', fontWeight: 'bold', color: '#111' }}>{customerName?.[0]?.toUpperCase()}</div>}
+              <div style={{ background: PINK, padding: '0 12px', height: '56px', display: 'flex', alignItems: 'center', gap: '10px', flexShrink: 0 }}>
+                <button onClick={() => setShowProfile(false)} style={{ background: 'none', border: 'none', color: 'white', fontSize: '20px', cursor: 'pointer', padding: 0, lineHeight: 1 }}>←</button>
+                <div style={{ width: '34px', height: '34px', borderRadius: '50%', overflow: 'hidden', background: '#fbbf24', flexShrink: 0 }}>
+                  {customerAvatar ? <img src={customerAvatar} alt="avatar" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '15px', fontWeight: 'bold', color: '#111' }}>{customerName?.[0]?.toUpperCase()}</div>}
                 </div>
-                <div>
-                  <p style={{ fontWeight: 'bold', color: 'white', margin: 0, fontSize: '16px' }}>{customerName}</p>
-                  <p style={{ color: 'rgba(255,255,255,0.8)', margin: '4px 0 0 0', fontSize: '12px' }}>{customerPhone}</p>
+                <div style={{ minWidth: 0, lineHeight: 1.25 }}>
+                  <p style={{ fontWeight: 'bold', color: 'white', margin: 0, fontSize: '14px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{customerName}</p>
+                  <p style={{ color: 'rgba(255,255,255,0.85)', margin: 0, fontSize: '11px' }}>{customerPhone}</p>
                 </div>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column' }}>

@@ -17,6 +17,7 @@ import MohasagorAdmin from './components/MohasagorAdmin';
 import LoginMonitor from './components/LoginMonitor';
 import EditorBox from './components/EditorBox';
 import SellerAdmin from './components/SellerAdmin'
+import BranchTabs from './components/BranchTabs'
 const supabase = createClient(
   'https://jthdtmqrapnfmmmeuqsw.supabase.co',
   'sb_publishable_Eoh22VBAPMLBFnhyXMkq6Q_LqIbOw6J'
@@ -844,10 +845,26 @@ useEffect(() => {
     const { data } = await supabase.from('branches').select('*').order('created_at', { ascending: true });
     if (data) {
       setAllBranches(data);
-      const activeBranches = data.filter((b: any) => b.is_active !== false);
+      const activeBranches = data
+        .filter((b: any) => b.is_active !== false)
+        .sort((a: any, b: any) => (a.sort_order ?? 0) - (b.sort_order ?? 0) || a.id - b.id);
       setBranches(activeBranches as Branch[]);
-      if (activeBranches.length === 1 && !selectedBranch) {
-        setSelectedBranch(activeBranches[0] as Branch);
+
+      // কোন ট্যাব আগে খুলবে: ঠিকানার ?tab= → অ্যাডমিনের ডিফল্ট → প্রথম ট্যাব
+      const params = new URLSearchParams(window.location.search);
+      const tabId = params.get('tab');
+      const hasLink = !!(params.get('page') || params.get('product'));
+      const pick: any =
+        (tabId && activeBranches.find((b: any) => String(b.id) === tabId)) ||
+        activeBranches.find((b: any) => b.is_default) ||
+        activeBranches[0];
+      if (pick) {
+        if (!hasLink) {
+          setSelectedBranch((prev: any) => prev || pick);
+        } else {
+          // ?page= বা ?product= থাকলে সেই লিংকের শাখাই আগে খোলে। লিংক না মিললে ডিফল্টে ফেরা
+          setTimeout(() => setSelectedBranch((prev: any) => prev || pick), 2500);
+        }
       }
     }
     setBranchesLoading(false);
@@ -956,208 +973,12 @@ function handleLogout() { supabase.auth.signOut({ scope: 'local' }); setRole(nul
   const activeFilteredOrders = dateFilteredOrders.filter((o: any) => o.status !== 'cancelled');
   const filteredSales = activeFilteredOrders.reduce((a: number, o: any) => a + o.total_amount, 0);
   const filteredOrders2 = activeFilteredOrders.length;
-
-if (!selectedBranch) {
+  if (!selectedBranch) {
     return (
-      <div style={{ minHeight: '100vh', background: PINK_LIGHT, display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative' }}>
-        <div className="rotating-border" style={{ maxWidth: '400px', width: '100%', margin: '0 16px', borderRadius: '21px', position: 'relative' }}>
-          <div style={{ background: 'white', padding: '32px', borderRadius: '21px', boxShadow: '0 4px 20px rgba(219,39,119,0.15)', position: 'relative', overflow: 'hidden', minHeight: '280px' }}>
-
-            {/* লোগো ও বাটন — সবার উপরে zIndex 20 */}
-            <div style={{ position: 'relative', zIndex: 20 }}>
-              <div style={{ textAlign: 'center', marginBottom: '24px' }}>
-                <img src={LOGO_URL} alt="লোগো" style={{ height: '80px', width: 'auto', borderRadius: '12px', cursor: 'pointer', display: 'block', margin: '0 auto 12px' }}
-                  onClick={() => { const count = parseInt(sessionStorage.getItem('logoClick') || '0') + 1; sessionStorage.setItem('logoClick', String(count)); if (count >= 5) { sessionStorage.removeItem('logoClick'); setShowLoginModal(true); } }} />
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              {branches.map((branch) => (
-                  <button key={branch.id} onClick={() => { 
-                    setIsDoorOpen(true); 
-                    setTimeout(() => {
-                      setSelectedBranch(branch);
-                      const urlParams = new URLSearchParams(window.location.search);
-                      const pageId = urlParams.get('page');
-                      if (pageId) {
-                        localStorage.setItem('current_page_id', pageId);
-                      }
-                    }, 900); 
-                  }}
-                    style={{ padding: '14px', background: PINK_LIGHT, border: `2px solid ${PINK_BORDER}`, borderRadius: '12px', color: PINK_DARK, fontWeight: '600', fontSize: '16px', cursor: 'pointer', position: 'relative', zIndex: 20 }}>
-                    {branch.name.charAt(0).toUpperCase() + branch.name.slice(1)}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-           {/* বাম দরজার পাল্লা */}
-            <motion.div
-              animate={isDoorOpen ? { x: '-100%' } : { x: '0%' }}
-              transition={{ duration: 1.0, ease: [0.76, 0, 0.24, 1] }}
-              style={{
-                position: 'absolute', top: 0, left: 0,
-                width: '50%', height: '100%', zIndex: 15,
-                background: 'linear-gradient(135deg, #fff0f6 0%, #ffe4f0 50%, #ffd6e8 100%)',
-                borderRight: '2px solid #f9a8d4',
-                overflow: 'hidden',
-              }}
-            >
-              <svg width="100%" height="100%" viewBox="0 0 150 300" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
-                {/* বর্ডার ডিজাইন */}
-                <rect x="4" y="4" width="142" height="292" rx="4" fill="none" stroke="#f472b6" strokeWidth="1.5" strokeDasharray="4,3"/>
-                <rect x="10" y="10" width="130" height="280" rx="3" fill="none" stroke="#fda4af" strokeWidth="0.8"/>
-                
-                {/* উপরের কোণের পাতা */}
-                <g transform="translate(20, 20)">
-                  <ellipse cx="0" cy="0" rx="18" ry="8" fill="#f9a8d4" opacity="0.6" transform="rotate(-45)"/>
-                  <ellipse cx="0" cy="0" rx="14" ry="6" fill="#fb7185" opacity="0.5" transform="rotate(-20)"/>
-                  <ellipse cx="0" cy="0" rx="10" ry="5" fill="#f43f5e" opacity="0.4" transform="rotate(10)"/>
-                  <circle cx="0" cy="0" r="3" fill="#be185d" opacity="0.8"/>
-                </g>
-                <g transform="translate(130, 20)">
-                  <ellipse cx="0" cy="0" rx="18" ry="8" fill="#f9a8d4" opacity="0.6" transform="rotate(45)"/>
-                  <ellipse cx="0" cy="0" rx="14" ry="6" fill="#fb7185" opacity="0.5" transform="rotate(20)"/>
-                  <ellipse cx="0" cy="0" rx="10" ry="5" fill="#f43f5e" opacity="0.4" transform="rotate(-10)"/>
-                  <circle cx="0" cy="0" r="3" fill="#be185d" opacity="0.8"/>
-                </g>
-
-                {/* মাঝের ফুল */}
-                <g transform="translate(75, 150)">
-                  <ellipse cx="0" cy="-22" rx="9" ry="16" fill="#fda4af" opacity="0.7" transform="rotate(0)"/>
-                  <ellipse cx="0" cy="-22" rx="9" ry="16" fill="#fda4af" opacity="0.7" transform="rotate(45)"/>
-                  <ellipse cx="0" cy="-22" rx="9" ry="16" fill="#fda4af" opacity="0.7" transform="rotate(90)"/>
-                  <ellipse cx="0" cy="-22" rx="9" ry="16" fill="#fda4af" opacity="0.7" transform="rotate(135)"/>
-                  <ellipse cx="0" cy="-22" rx="9" ry="16" fill="#fbcfe8" opacity="0.6" transform="rotate(22.5)"/>
-                  <ellipse cx="0" cy="-22" rx="9" ry="16" fill="#fbcfe8" opacity="0.6" transform="rotate(67.5)"/>
-                  <ellipse cx="0" cy="-22" rx="9" ry="16" fill="#fbcfe8" opacity="0.6" transform="rotate(112.5)"/>
-                  <ellipse cx="0" cy="-22" rx="9" ry="16" fill="#fbcfe8" opacity="0.6" transform="rotate(157.5)"/>
-                  <circle cx="0" cy="0" r="10" fill="#db2777"/>
-                  <circle cx="0" cy="0" r="6" fill="#be185d"/>
-                  <circle cx="0" cy="0" r="3" fill="#fce7f3"/>
-                </g>
-
-                {/* ছোট পাতা উপরে */}
-                <g transform="translate(75, 70)">
-                  <ellipse cx="-15" cy="0" rx="12" ry="5" fill="#f9a8d4" opacity="0.5" transform="rotate(-30 -15 0)"/>
-                  <ellipse cx="15" cy="0" rx="12" ry="5" fill="#f9a8d4" opacity="0.5" transform="rotate(30 15 0)"/>
-                  <ellipse cx="0" cy="-10" rx="5" ry="12" fill="#fda4af" opacity="0.5"/>
-                </g>
-
-                {/* ছোট পাতা নিচে */}
-                <g transform="translate(75, 230)">
-                  <ellipse cx="-15" cy="0" rx="12" ry="5" fill="#f9a8d4" opacity="0.5" transform="rotate(30 -15 0)"/>
-                  <ellipse cx="15" cy="0" rx="12" ry="5" fill="#f9a8d4" opacity="0.5" transform="rotate(-30 15 0)"/>
-                  <ellipse cx="0" cy="10" rx="5" ry="12" fill="#fda4af" opacity="0.5"/>
-                </g>
-
-                {/* নিচের কোণের পাতা */}
-                <g transform="translate(20, 280)">
-                  <ellipse cx="0" cy="0" rx="18" ry="8" fill="#f9a8d4" opacity="0.6" transform="rotate(45)"/>
-                  <ellipse cx="0" cy="0" rx="14" ry="6" fill="#fb7185" opacity="0.5" transform="rotate(20)"/>
-                  <circle cx="0" cy="0" r="3" fill="#be185d" opacity="0.8"/>
-                </g>
-                <g transform="translate(130, 280)">
-                  <ellipse cx="0" cy="0" rx="18" ry="8" fill="#f9a8d4" opacity="0.6" transform="rotate(-45)"/>
-                  <ellipse cx="0" cy="0" rx="14" ry="6" fill="#fb7185" opacity="0.5" transform="rotate(-20)"/>
-                  <circle cx="0" cy="0" r="3" fill="#be185d" opacity="0.8"/>
-                </g>
-
-                {/* দরজার হাতল */}
-                <circle cx="132" cy="150" r="5" fill="#db2777" opacity="0.8"/>
-                <circle cx="132" cy="150" r="3" fill="#fce7f3"/>
-              </svg>
-            </motion.div>
-
-            {/* ডান দরজার পাল্লা */}
-            <motion.div
-              animate={isDoorOpen ? { x: '100%' } : { x: '0%' }}
-              transition={{ duration: 1.0, ease: [0.76, 0, 0.24, 1] }}
-              style={{
-                position: 'absolute', top: 0, right: 0,
-                width: '50%', height: '100%', zIndex: 15,
-                background: 'linear-gradient(225deg, #fff0f6 0%, #ffe4f0 50%, #ffd6e8 100%)',
-                borderLeft: '2px solid #f9a8d4',
-                overflow: 'hidden',
-              }}
-            >
-              <svg width="100%" height="100%" viewBox="0 0 150 300" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
-                {/* বর্ডার ডিজাইন */}
-                <rect x="4" y="4" width="142" height="292" rx="4" fill="none" stroke="#f472b6" strokeWidth="1.5" strokeDasharray="4,3"/>
-                <rect x="10" y="10" width="130" height="280" rx="3" fill="none" stroke="#fda4af" strokeWidth="0.8"/>
-
-                {/* উপরের কোণের পাতা */}
-                <g transform="translate(20, 20)">
-                  <ellipse cx="0" cy="0" rx="18" ry="8" fill="#f9a8d4" opacity="0.6" transform="rotate(-45)"/>
-                  <ellipse cx="0" cy="0" rx="14" ry="6" fill="#fb7185" opacity="0.5" transform="rotate(-20)"/>
-                  <ellipse cx="0" cy="0" rx="10" ry="5" fill="#f43f5e" opacity="0.4" transform="rotate(10)"/>
-                  <circle cx="0" cy="0" r="3" fill="#be185d" opacity="0.8"/>
-                </g>
-                <g transform="translate(130, 20)">
-                  <ellipse cx="0" cy="0" rx="18" ry="8" fill="#f9a8d4" opacity="0.6" transform="rotate(45)"/>
-                  <ellipse cx="0" cy="0" rx="14" ry="6" fill="#fb7185" opacity="0.5" transform="rotate(20)"/>
-                  <ellipse cx="0" cy="0" rx="10" ry="5" fill="#f43f5e" opacity="0.4" transform="rotate(-10)"/>
-                  <circle cx="0" cy="0" r="3" fill="#be185d" opacity="0.8"/>
-                </g>
-
-                {/* মাঝের ফুল */}
-                <g transform="translate(75, 150)">
-                  <ellipse cx="0" cy="-22" rx="9" ry="16" fill="#fda4af" opacity="0.7" transform="rotate(0)"/>
-                  <ellipse cx="0" cy="-22" rx="9" ry="16" fill="#fda4af" opacity="0.7" transform="rotate(45)"/>
-                  <ellipse cx="0" cy="-22" rx="9" ry="16" fill="#fda4af" opacity="0.7" transform="rotate(90)"/>
-                  <ellipse cx="0" cy="-22" rx="9" ry="16" fill="#fda4af" opacity="0.7" transform="rotate(135)"/>
-                  <ellipse cx="0" cy="-22" rx="9" ry="16" fill="#fbcfe8" opacity="0.6" transform="rotate(22.5)"/>
-                  <ellipse cx="0" cy="-22" rx="9" ry="16" fill="#fbcfe8" opacity="0.6" transform="rotate(67.5)"/>
-                  <ellipse cx="0" cy="-22" rx="9" ry="16" fill="#fbcfe8" opacity="0.6" transform="rotate(112.5)"/>
-                  <ellipse cx="0" cy="-22" rx="9" ry="16" fill="#fbcfe8" opacity="0.6" transform="rotate(157.5)"/>
-                  <circle cx="0" cy="0" r="10" fill="#db2777"/>
-                  <circle cx="0" cy="0" r="6" fill="#be185d"/>
-                  <circle cx="0" cy="0" r="3" fill="#fce7f3"/>
-                </g>
-
-                {/* ছোট পাতা উপরে */}
-                <g transform="translate(75, 70)">
-                  <ellipse cx="-15" cy="0" rx="12" ry="5" fill="#f9a8d4" opacity="0.5" transform="rotate(-30 -15 0)"/>
-                  <ellipse cx="15" cy="0" rx="12" ry="5" fill="#f9a8d4" opacity="0.5" transform="rotate(30 15 0)"/>
-                  <ellipse cx="0" cy="-10" rx="5" ry="12" fill="#fda4af" opacity="0.5"/>
-                </g>
-
-                {/* ছোট পাতা নিচে */}
-                <g transform="translate(75, 230)">
-                  <ellipse cx="-15" cy="0" rx="12" ry="5" fill="#f9a8d4" opacity="0.5" transform="rotate(30 -15 0)"/>
-                  <ellipse cx="15" cy="0" rx="12" ry="5" fill="#f9a8d4" opacity="0.5" transform="rotate(-30 15 0)"/>
-                  <ellipse cx="0" cy="10" rx="5" ry="12" fill="#fda4af" opacity="0.5"/>
-                </g>
-
-                {/* নিচের কোণের পাতা */}
-                <g transform="translate(20, 280)">
-                  <ellipse cx="0" cy="0" rx="18" ry="8" fill="#f9a8d4" opacity="0.6" transform="rotate(45)"/>
-                  <ellipse cx="0" cy="0" rx="14" ry="6" fill="#fb7185" opacity="0.5" transform="rotate(20)"/>
-                  <circle cx="0" cy="0" r="3" fill="#be185d" opacity="0.8"/>
-                </g>
-                <g transform="translate(130, 280)">
-                  <ellipse cx="0" cy="0" rx="18" ry="8" fill="#f9a8d4" opacity="0.6" transform="rotate(-45)"/>
-                  <ellipse cx="0" cy="0" rx="14" ry="6" fill="#fb7185" opacity="0.5" transform="rotate(-20)"/>
-                  <circle cx="0" cy="0" r="3" fill="#be185d" opacity="0.8"/>
-                </g>
-
-                {/* দরজার হাতল */}
-                <circle cx="18" cy="150" r="5" fill="#db2777" opacity="0.8"/>
-                <circle cx="18" cy="150" r="3" fill="#fce7f3"/>
-              </svg>
-            </motion.div>
-
-          </div>
-        </div>
-
-       {showLoginModal && (
-  <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50 }} onClick={() => setShowLoginModal(false)}>
-    <div onClick={e => e.stopPropagation()} style={{ background: 'white', borderRadius: '20px', padding: '24px', maxWidth: '340px', width: '100%', margin: '0 16px', textAlign: 'center' }}>
-      <h2 style={{ fontSize: '20px', fontWeight: 'bold', color: PINK, marginBottom: '8px' }}>🔐 স্টাফ লগইন</h2>
-      <p style={{ fontSize: '13px', color: '#6b7280', margin: '0 0 16px 0' }}>অ্যাডমিন, এডিটর, রাইডার ও সেলার, সবাই এখান থেকে ঢুকবেন: ইমেইল, পাসওয়ার্ড আর ইমেইলে আসা কোড দিয়ে।</p>
-      <a href="/staff-login" style={{ display: 'block', background: PINK, color: 'white', borderRadius: '10px', padding: '12px', fontSize: '15px', fontWeight: '600', textDecoration: 'none', marginBottom: '8px' }}>এগিয়ে যান</a>
-      <button onClick={() => setShowLoginModal(false)} style={{ background: '#e5e7eb', color: '#374151', border: 'none', borderRadius: '10px', padding: '10px 16px', fontSize: '14px', cursor: 'pointer', width: '100%' }}>বাতিল</button>
-    </div>
-  </div>
-)}
+      <div style={{ minHeight: '100vh', background: '#fdf2f8', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', textAlign: 'center' }}>
+        <p style={{ color: '#db2777', fontSize: '16px', fontWeight: 600, margin: 0 }}>
+          {branchesLoading ? '🛒 সোহেল মার্ট লোড হচ্ছে...' : 'এখন কোনো শাখা চালু নেই।'}
+        </p>
       </div>
     );
   }
@@ -1215,6 +1036,16 @@ if (!selectedBranch) {
           else { setShowCustomerAuth(true); }
         }}
       />
+{!(cartOpen || orderFormOpen) && (
+  <BranchTabs
+    branches={branches}
+    selectedId={selectedBranch?.id}
+    onSelect={(b: any) => {
+      if (String(b.id) === String(selectedBranch?.id)) return;
+      window.location.href = '/?tab=' + b.id;
+    }}
+  />
+)}
 
  {!currentPageId && <HeroBanner />}
       {currentPageId && (
