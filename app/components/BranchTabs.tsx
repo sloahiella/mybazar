@@ -1,40 +1,163 @@
 'use client'
+import { useEffect, useRef, useState } from 'react'
+import { supabase } from '@/lib/supabaseClient'
 
 const PINK = '#db2777'
+
+function sortList(branches: any[]) {
+  return (branches || [])
+    .filter(b => b.is_active !== false)
+    .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0) || a.id - b.id)
+}
 
 export default function BranchTabs({
   branches,
   selectedId,
   onSelect,
+  canReorder = false,
+  onSaved,
 }: {
   branches: any[]
   selectedId: number | string | null | undefined
   onSelect: (b: any) => void
+  canReorder?: boolean
+  onSaved?: () => void
 }) {
-  const list = (branches || [])
-    .filter(b => b.is_active !== false)
-    .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0) || a.id - b.id)
+  const [items, setItems] = useState<any[]>(() => sortList(branches))
+  const [dragId, setDragId] = useState<number | null>(null)
+  const [saving, setSaving] = useState(false)
+  const refs = useRef<Record<string, HTMLButtonElement | null>>({})
+  const pending = useRef<any>(null)
+  const dragging = useRef<number | null>(null)
+  const itemsRef = useRef<any[]>(items)
+  const before = useRef('')
+  const justDragged = useRef(false)
+  itemsRef.current = items
 
-  // একটাই চালু শাখা থাকলে ট্যাব দেখানোর মানে নেই
-  if (list.length < 2) return null
+  // বাইরের তালিকা বদলালে (রিয়েল-টাইম বা সেভের পর) নতুন ক্রম নেওয়া, টানার মাঝখানে নয়
+  useEffect(() => {
+    if (dragging.current === null && !saving) setItems(sortList(branches))
+  }, [branches])
+
+  function begin(p: any) {
+    dragging.current = p.id
+    before.current = itemsRef.current.map(x => x.id).join(',')
+    setDragId(p.id)
+    try { p.el.setPointerCapture(p.pid) } catch (e) {}
+  }
+
+  function onPointerDown(e: any, id: number) {
+    if (!canReorder || saving) return
+    const p: any = { id, x: e.clientX, y: e.clientY, type: e.pointerType, el: e.currentTarget, pid: e.pointerId, timer: null }
+    // মাউসে নড়াচড়া শুরু হলেই টানা। আঙুল বা কলমে আধা সেকেন্ড চেপে ধরলে টানা
+    if (e.pointerType !== 'mouse') {
+      p.timer = setTimeout(() => { if (pending.current === p) begin(p) }, 280)
+    }
+    pending.current = p
+  }
+
+  function onPointerMove(e: any) {
+    const p = pending.current
+    if (dragging.current === null) {
+      if (!p) return
+      const dist = Math.hypot(e.clientX - p.x, e.clientY - p.y)
+      if (p.type === 'mouse') { if (dist > 6) begin(p) }
+      else if (dist > 10) { clearTimeout(p.timer); pending.current = null }
+      return
+    }
+    // টানা চলছে: পয়েন্টারের বাঁয়ে কয়টা অন্য ট্যাব আছে, সেটাই নতুন অবস্থান
+    const cur = itemsRef.current
+    const id = dragging.current
+    let target = 0
+    for (const o of cur) {
+      if (o.id === id) continue
+      const el = refs.current[String(o.id)]
+      if (!el) continue
+      const r = el.getBoundingClientRect()
+      if (e.clientX > r.left + r.width / 2) target++
+    }
+    const from = cur.findIndex(x => x.id === id)
+    if (from !== -1 && target !== from) {
+      const next = [...cur]
+      const [m] = next.splice(from, 1)
+      next.splice(target, 0, m)
+      setItems(next)
+    }
+  }
+
+  async function onPointerUp() {
+    const p = pending.current
+    if (p) { clearTimeout(p.timer); pending.current = null }
+    if (dragging.current === null) return
+    dragging.current = null
+    setDragId(null)
+    // টানার শেষে যে চাপ-ঘটনা আসে, সেটা ট্যাব বাছাই গণ্য হবে না
+    justDragged.current = true
+    setTimeout(() => { justDragged.current = false }, 60)
+    const next = itemsRef.current
+    if (next.map(x => x.id).join(',') === before.current) return
+    await persist(next)
+  }
+
+  async function persist(next: any[]) {
+    setSaving(true)
+    const results = await Promise.all(
+      next.map((b, i) => supabase.from('branches').update({ sort_order: i + 1 }).eq('id', b.id).select('id'))
+    )
+    const bad = results.some((r: any) => r.error || !r.data || r.data.length === 0)
+    if (bad) {
+      alert('ক্রম সেভ হয়নি। অ্যাডমিন হিসেবে লগইন আছে কিনা দেখুন।')
+      setItems(sortList(branches))
+    } else {
+      // প্রথম ট্যাবই এখন ডিফল্ট, তাই পুরনো আলাদা ডিফল্ট চিহ্ন সরানো
+      await supabase.from('branches').update({ is_default: false }).eq('is_default', true)
+      if (onSaved) onSaved()
+    }
+    setSaving(false)
+  }
+
+  if (items.length < 2) return null
 
   return (
-    <div style={{ background: 'white', padding: '8px 12px', borderBottom: '1px solid #fce7f3', overflowX: 'auto', whiteSpace: 'nowrap', WebkitOverflowScrolling: 'touch' }}>
-      <div style={{ display: 'flex', gap: '8px', width: 'max-content', margin: '0 auto' }}>
-        {list.map(b => {
+    <div style={{ padding: '10px 12px 4px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', width: 'max-content', maxWidth: '100%', margin: '0 auto', overflowX: 'auto', WebkitOverflowScrolling: 'touch', scrollbarWidth: 'none' }}>
+        {items.map(b => {
           const on = String(b.id) === String(selectedId)
+          const isDrag = dragId === b.id
           return (
             <button
               key={b.id}
-              onClick={() => onSelect(b)}
+              ref={el => { refs.current[String(b.id)] = el }}
+              onPointerDown={e => onPointerDown(e, b.id)}
+              onPointerMove={onPointerMove}
+              onPointerUp={onPointerUp}
+              onPointerCancel={onPointerUp}
+              onClick={() => { if (justDragged.current) return; onSelect(b) }}
               aria-pressed={on}
-              style={{ flexShrink: 0, padding: '7px 16px', borderRadius: '999px', border: on ? '1px solid ' + PINK : '1px solid #fbcfe8', background: on ? PINK : 'white', color: on ? 'white' : '#9d174d', fontSize: '14px', fontWeight: 600, cursor: 'pointer' }}
+              style={{
+                flexShrink: 0, padding: '7px 16px', borderRadius: '999px',
+                border: on ? '1px solid ' + PINK : '1px solid #fbcfe8',
+                background: on ? PINK : 'white', color: on ? 'white' : '#9d174d',
+                fontSize: '14px', fontWeight: 600,
+                cursor: canReorder ? (isDrag ? 'grabbing' : 'grab') : 'pointer',
+                touchAction: canReorder ? 'none' : 'auto',
+                userSelect: 'none', WebkitUserSelect: 'none',
+                transform: isDrag ? 'scale(1.08)' : 'none',
+                boxShadow: isDrag ? '0 6px 16px rgba(219,39,119,0.35)' : '0 1px 2px rgba(0,0,0,0.06)',
+                opacity: saving ? 0.7 : 1,
+                transition: isDrag ? 'none' : 'transform 0.15s, box-shadow 0.15s',
+              }}
             >
               {b.tab_label || b.name_bn || b.name}
             </button>
           )
         })}
       </div>
+      {canReorder && (
+        <p style={{ textAlign: 'center', fontSize: '11px', color: '#9ca3af', margin: '6px 0 0 0' }}>
+          ট্যাব চেপে ধরে টেনে ক্রম বদলান। প্রথম ট্যাবই কাস্টমারের জন্য আগে খোলে। (শুধু অ্যাডমিন এটা দেখে)
+        </p>
+      )}
     </div>
   )
 }

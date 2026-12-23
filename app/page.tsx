@@ -760,6 +760,14 @@ useEffect(() => {
       return () => { supabase.removeChannel(channel); };
     }
   }, [role]);
+  // 👑 অ্যাডমিন ট্যাবের ক্রম বা চালু-বন্ধ বদলালে খোলা সাইটে রিফ্রেশ ছাড়াই নতুন ক্রম
+  useEffect(() => {
+    const ch = supabase
+      .channel('branches-live-' + Date.now())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'branches' }, () => { fetchBranches(); })
+      .subscribe();
+    return () => { supabase.removeChannel(ch); };
+  }, []);
     // 👑 রিয়েল-টাইম: নতুন অর্ডার, স্ট্যাটাস বদল ও আইটেম যোগ হলে তালিকা ও ব্যাজ নিজে আপডেট হবে
   useEffect(() => {
        if (role !== 'admin' && role !== 'editor' && role !== 'rider') return;
@@ -856,7 +864,6 @@ useEffect(() => {
       const hasLink = !!(params.get('page') || params.get('product'));
       const pick: any =
         (tabId && activeBranches.find((b: any) => String(b.id) === tabId)) ||
-        activeBranches.find((b: any) => b.is_default) ||
         activeBranches[0];
       if (pick) {
         if (!hasLink) {
@@ -1040,13 +1047,14 @@ function handleLogout() { supabase.auth.signOut({ scope: 'local' }); setRole(nul
   <BranchTabs
     branches={branches}
     selectedId={selectedBranch?.id}
+   canReorder={role === 'admin'}
+    onSaved={fetchBranches}
     onSelect={(b: any) => {
       if (String(b.id) === String(selectedBranch?.id)) return;
       window.location.href = '/?tab=' + b.id;
     }}
   />
 )}
-
  {!currentPageId && <HeroBanner />}
       {currentPageId && (
         <div style={{
