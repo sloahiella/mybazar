@@ -22,8 +22,9 @@ const BANNERS = {
   ],
   lalmohan: SHARED, // মুদি ও সবজি ট্যাবের স্লাইড
   dhaka: [
-    { desktop: "https://i.ibb.co.com/sp4tSG4Y/44.webp" },
     { desktop: "https://i.ibb.co.com/qFjVSXjd/Gadget.png" },
+    { desktop: "https://i.ibb.co.com/sp4tSG4Y/44.webp" },
+
   ],
   default: SHARED, // অন্য কোনো শাখা বা শাখা বোঝা না গেলে
 };
