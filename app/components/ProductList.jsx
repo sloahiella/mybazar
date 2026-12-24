@@ -811,34 +811,53 @@ function ReviewsSection({ productId, isAdmin }) {
     </div>
   );
 }
-// অর্ডার সফল পর্দা: মূল হেডার দেখা যায়, তার নিচের পুরো অংশ ঢাকা, পেছনের পেজ স্ক্রল করে না
 function OrderSuccessScreen({ orderId, onDone }) {
   const [top, setTop] = useState(0);
+  const boxRef = useRef(null);
 
   useEffect(() => {
     window.scrollTo(0, 0);
+
     const measure = () => {
-      const h = document.querySelector('header, [data-site-header]');
-      const b = h ? Math.round(h.getBoundingClientRect().bottom) : 0;
-      setTop(b > 0 && b < 200 ? b : 0);
+      let bottom = 0;
+      const marked = document.querySelector('[data-site-header]');
+      if (marked) {
+        bottom = Math.round(marked.getBoundingClientRect().bottom);
+      } else {
+        // পর্দার মাথার কাছের চওড়া, ছোট-উচ্চতার এলিমেন্টই হেডার (নিজের ওভারলে বাদ)
+        const vw = document.documentElement.clientWidth || window.innerWidth;
+        const stack = document.elementsFromPoint(vw / 2, 3);
+        for (const el of stack) {
+          if (boxRef.current && boxRef.current.contains(el)) continue;
+          if (el === document.body || el === document.documentElement) continue;
+          const r = el.getBoundingClientRect();
+          if (r.top <= 1 && r.height >= 30 && r.height <= 160 && r.width >= vw * 0.5) {
+            bottom = Math.max(bottom, Math.round(r.bottom));
+          }
+        }
+      }
+      setTop(bottom > 0 && bottom < 200 ? bottom : 0);
     };
+
     measure();
-    // অর্ডার ফর্ম বন্ধ হয়ে হেডার ফিরে আসার পর আবার মাপা
-    const t1 = setTimeout(measure, 150);
-    const t2 = setTimeout(measure, 600);
+    // অর্ডার ফর্ম বন্ধ হয়ে হেডার ফিরে আসতে সময় লাগে, তাই প্রথম ৩ সেকেন্ড বারবার মাপা
+    let ticks = 0;
+    const iv = setInterval(() => {
+      measure();
+      if (++ticks >= 15) clearInterval(iv);
+    }, 200);
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     window.addEventListener('resize', measure);
     return () => {
-      clearTimeout(t1);
-      clearTimeout(t2);
+      clearInterval(iv);
       document.body.style.overflow = prev;
       window.removeEventListener('resize', measure);
     };
   }, []);
 
   return (
-    <div style={{ position: 'fixed', top, left: 0, right: 0, bottom: 0, zIndex: 90, background: '#fdf2f8', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', overflowY: 'auto', overscrollBehavior: 'contain' }}>
+    <div ref={boxRef} style={{ position: 'fixed', top, left: 0, right: 0, bottom: 0, zIndex: 90, background: '#fdf2f8', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', overflowY: 'auto', overscrollBehavior: 'contain' }}>
       <div style={{ background: 'white', borderRadius: '20px', boxShadow: '0 4px 20px rgba(219,39,119,0.15)', padding: '32px', maxWidth: '400px', width: '100%', textAlign: 'center' }}>
         <div style={{ fontSize: '64px', marginBottom: '16px' }}>🎉</div>
         <h2 style={{ fontSize: '24px', fontWeight: 'bold', color: '#db2777', marginBottom: '8px' }}>অর্ডার সফল!</h2>
