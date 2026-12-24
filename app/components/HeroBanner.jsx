@@ -17,7 +17,9 @@ const SHARED = [
 ];
 
 const BANNERS = {
-  fashion: SHARED, // ফ্যাশন ট্যাবের স্লাইড: পরে এখানে নিজের লিংক বসান
+    fashion: [
+    { desktop: "https://i.ibb.co.com/NnyC6YQk/LAPTOP-SIZ.jpg" }, // মোবাইলের ছবি বানালে এখানে mobile: "লিংক" যোগ করুন
+  ],
   lalmohan: SHARED, // মুদি ও সবজি ট্যাবের স্লাইড
   dhaka: SHARED, // ঢাকা ট্যাবের স্লাইড
   default: SHARED, // অন্য কোনো শাখা বা শাখা বোঝা না গেলে
