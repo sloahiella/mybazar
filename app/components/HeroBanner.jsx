@@ -21,7 +21,10 @@ const BANNERS = {
     { desktop: "https://i.ibb.co.com/NnyC6YQk/LAPTOP-SIZ.jpg" }, // মোবাইলের ছবি বানালে এখানে mobile: "লিংক" যোগ করুন
   ],
   lalmohan: SHARED, // মুদি ও সবজি ট্যাবের স্লাইড
-  dhaka: SHARED, // ঢাকা ট্যাবের স্লাইড
+  dhaka: [
+    { desktop: "https://i.ibb.co.com/sp4tSG4Y/44.webp" },
+    { desktop: "https://i.ibb.co.com/qFjVSXjd/Gadget.png" },
+  ],
   default: SHARED, // অন্য কোনো শাখা বা শাখা বোঝা না গেলে
 };
 
