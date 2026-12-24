@@ -811,6 +811,43 @@ function ReviewsSection({ productId, isAdmin }) {
     </div>
   );
 }
+// অর্ডার সফল পর্দা: মূল হেডার দেখা যায়, তার নিচের পুরো অংশ ঢাকা, পেছনের পেজ স্ক্রল করে না
+function OrderSuccessScreen({ orderId, onDone }) {
+  const [top, setTop] = useState(0);
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    const measure = () => {
+      const h = document.querySelector('header, [data-site-header]');
+      const b = h ? Math.round(h.getBoundingClientRect().bottom) : 0;
+      setTop(b > 0 && b < 200 ? b : 0);
+    };
+    measure();
+    // অর্ডার ফর্ম বন্ধ হয়ে হেডার ফিরে আসার পর আবার মাপা
+    const t1 = setTimeout(measure, 150);
+    const t2 = setTimeout(measure, 600);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('resize', measure);
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+      document.body.style.overflow = prev;
+      window.removeEventListener('resize', measure);
+    };
+  }, []);
+
+  return (
+    <div style={{ position: 'fixed', top, left: 0, right: 0, bottom: 0, zIndex: 90, background: '#fdf2f8', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', overflowY: 'auto', overscrollBehavior: 'contain' }}>
+      <div style={{ background: 'white', borderRadius: '20px', boxShadow: '0 4px 20px rgba(219,39,119,0.15)', padding: '32px', maxWidth: '400px', width: '100%', textAlign: 'center' }}>
+        <div style={{ fontSize: '64px', marginBottom: '16px' }}>🎉</div>
+        <h2 style={{ fontSize: '24px', fontWeight: 'bold', color: '#db2777', marginBottom: '8px' }}>অর্ডার সফল!</h2>
+        <p style={{ fontSize: '32px', fontWeight: 'bold', color: '#db2777', marginBottom: '24px' }}>#{orderId}</p>
+        <button onClick={onDone} style={{ width: '100%', background: '#db2777', color: 'white', border: 'none', borderRadius: '12px', padding: '14px', fontSize: '18px', fontWeight: 'bold', cursor: 'pointer' }}>আবার কেনাকাটা করুন</button>
+      </div>
+    </div>
+  );
+}
 function ProductDetailModal({ product, onClose, onAdd, onSelectProduct, isAdmin, onNeedLogin }) {
     const unitPrice = Number(product.discount_percent) > 0 ? Math.round(product.price_per_unit * (1 - product.discount_percent / 100)) : product.price_per_unit;
   const [qty, setQty] = useState('');
@@ -2166,60 +2203,63 @@ const handlePageSelect = (page) => {
     else setSubPageIds([]);
     if (onPageChange) onPageChange(page ? String(page.id) : null);
   };
-    if (showCart) {
+   if (showCart) {
+    const inOrders = showCustomerOrders;
     const closeAll = () => { setShowCustomerOrders(false); setShowCart(false); };
     const loggedIn = typeof window !== 'undefined' && !!localStorage.getItem('customer_token');
+    const rowBtn = { width: '100%', display: 'flex', alignItems: 'center', gap: '12px', padding: '14px 16px', background: 'white', border: 'none', borderBottom: '1px solid #f3f4f6', cursor: 'pointer', fontSize: '15px', color: '#374151', textAlign: 'left', flexShrink: 0 };
     return (
-      <div
-        style={{ position: 'fixed', inset: 0, zIndex: 9999, display: 'flex', justifyContent: 'flex-end', background: 'rgba(0,0,0,0.45)' }}
-        onClick={closeAll}
-      >
-        {/* position: relative আবশ্যক: রসিদ এই প্যানেলের ওপর ভর করে ঢাকে */}
-        <div
-          onClick={e => e.stopPropagation()}
-          style={{ position: 'relative', background: 'white', width: '100%', maxWidth: '380px', height: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxShadow: '-4px 0 24px rgba(0,0,0,0.2)' }}
-        >
-          {/* হেডার */}
+      <div className="sm-overlay" onClick={closeAll}>
+        {/* .sm-sheet-এ position: relative আছে, রসিদ এর ওপর ভর করেই পুরো কার্ড ঢাকে */}
+        <div className="sm-sheet" onClick={e => e.stopPropagation()}>
+          {/* হেডার: ঝুড়িতে ← কার্ট বন্ধ করে, Order List-এ ← ঝুড়িতে ফেরায় */}
           <div style={{ background: '#df1d75', color: 'white', padding: '0 16px', display: 'flex', alignItems: 'center', gap: '12px', height: '56px', flexShrink: 0 }}>
-            <button onClick={closeAll} style={{ background: 'none', border: 'none', color: 'white', fontSize: '20px', cursor: 'pointer', fontWeight: 'bold' }}>←</button>
-            <h2 style={{ fontSize: '18px', fontWeight: 'bold', margin: 0 }}>🛒 আপনার ঝুড়ি</h2>
-            {cart.length > 0 && <span style={{ background: 'rgba(255,255,255,0.2)', padding: '4px 10px', borderRadius: '20px', fontSize: '13px' }}>{cart.length} টি</span>}
+            <button onClick={() => (inOrders ? setShowCustomerOrders(false) : closeAll())} style={{ background: 'none', border: 'none', color: 'white', fontSize: '20px', cursor: 'pointer', fontWeight: 'bold' }}>←</button>
+            <h2 style={{ fontSize: '18px', fontWeight: 'bold', margin: 0 }}>{inOrders ? '📦 Order List' : '🛒 আপনার ঝুড়ি'}</h2>
+            {!inOrders && cart.length > 0 && <span style={{ background: 'rgba(255,255,255,0.2)', padding: '4px 10px', borderRadius: '20px', fontSize: '13px' }}>{cart.length} টি</span>}
           </div>
 
-          {/* স্ক্রল অংশ: পণ্য (থাকলে) আর তার নিচে সরাসরি অর্ডার তালিকা। এখানে position বা transform দেবেন না */}
-          <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', background: 'white' }}>
-            {cart.length > 0 && (
-              <div className="p-4 space-y-3" style={{ background: '#fdf2f8' }}>
-                {cart.map(item => <CartItem key={`${item.id}-${item.selectedSize}`} item={item} onUpdate={updateCartQty} onRemove={removeFromCart} />)}
-              </div>
-            )}
-
-            <div style={{ padding: '12px 16px', fontSize: '14px', fontWeight: 'bold', color: '#db2777', borderTop: '1px solid #f3f4f6', borderBottom: '1px solid #f3f4f6', background: 'white' }}>📦 Order List</div>
-
-            {loggedIn ? (
-              <OrdersModal embedded onClose={closeAll} isAdmin={false} />
-            ) : (
-              <div style={{ padding: '24px 16px', textAlign: 'center' }}>
-                <p style={{ color: '#6b7280', fontSize: '14px', margin: '0 0 12px 0' }}>অর্ডার দেখতে আগে লগইন করুন।</p>
-                <button onClick={() => { closeAll(); window.dispatchEvent(new Event('open-login')); }} style={{ background: '#db2777', color: 'white', border: 'none', borderRadius: '10px', padding: '10px 20px', fontSize: '14px', fontWeight: 'bold', cursor: 'pointer' }}>লগইন করুন</button>
-              </div>
-            )}
-          </div>
-
-          {/* নিচের বার: শুধু ঝুড়িতে পণ্য থাকলে */}
-          {cart.length > 0 && (
-            <div style={{ background: 'white', padding: '16px', boxShadow: '0 -4px 12px rgba(0,0,0,0.08)', flexShrink: 0 }}>
-              {branch?.name === 'lalmohan' && (
-                <div style={{ background: freeDelivery ? '#f0fdf4' : '#fffbeb', border: `1px solid ${freeDelivery ? '#bbf7d0' : '#fde68a'}`, borderRadius: '10px', padding: '10px 12px', marginBottom: '12px', fontSize: '13px', color: freeDelivery ? '#15803d' : '#92400e', fontWeight: '600', textAlign: 'center' }}>
-                  {deliveryHint}
+          {inOrders ? (
+            // এই স্ক্রল-বাক্সে position বা transform দেবেন না, নইলে রসিদ পুরো কার্ড ঢাকবে না
+            <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', background: 'white' }}>
+              {loggedIn ? (
+                <OrdersModal embedded onClose={() => setShowCustomerOrders(false)} isAdmin={false} />
+              ) : (
+                <div style={{ padding: '24px 16px', textAlign: 'center' }}>
+                  <p style={{ color: '#6b7280', fontSize: '14px', margin: '0 0 12px 0' }}>অর্ডার দেখতে আগে লগইন করুন।</p>
+                  <button onClick={() => { closeAll(); window.dispatchEvent(new Event('open-login')); }} style={{ background: '#db2777', color: 'white', border: 'none', borderRadius: '10px', padding: '10px 20px', fontSize: '14px', fontWeight: 'bold', cursor: 'pointer' }}>লগইন করুন</button>
                 </div>
               )}
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '12px' }}>
-                <span style={{ fontWeight: 'bold', color: '#374151', fontSize: '18px' }}>Total:</span>
-                <span style={{ fontWeight: 'bold', color: '#db2777', fontSize: '20px' }}>{total.toFixed(0)} Tk</span>
-              </div>
-              <button onClick={() => { if (officeOpen) { setShowCart(false); setShowOrder(true); } }} style={{ width: '100%', background: officeOpen ? '#db2777' : '#9ca3af', color: 'white', border: 'none', borderRadius: '12px', padding: '14px', fontSize: '18px', fontWeight: 'bold', cursor: officeOpen ? 'pointer' : 'not-allowed' }}>{officeOpen ? 'অর্ডার করুন' : '🔴 অফিস বন্ধ'}</button>
             </div>
+          ) : (
+            <>
+              {/* চাপলে তবেই অর্ডার লিস্ট খোলে, নিজে থেকে আসে না */}
+              <button onClick={() => setShowCustomerOrders(true)} style={rowBtn}>
+                <span style={{ fontSize: '18px' }}>📦</span>
+                <span style={{ flex: 1, fontWeight: 600 }}>Order List</span>
+                <span style={{ color: '#9ca3af', fontSize: '18px' }}>›</span>
+              </button>
+
+              {cart.length > 0 && (
+                <>
+                  <div className="p-4 space-y-3" style={{ flex: 1, overflowY: 'auto', minHeight: 0, background: '#fdf2f8' }}>
+                    {cart.map(item => <CartItem key={`${item.id}-${item.selectedSize}`} item={item} onUpdate={updateCartQty} onRemove={removeFromCart} />)}
+                  </div>
+                  <div style={{ background: 'white', padding: '16px', boxShadow: '0 -4px 12px rgba(0,0,0,0.08)', flexShrink: 0 }}>
+                    {branch?.name === 'lalmohan' && (
+                      <div style={{ background: freeDelivery ? '#f0fdf4' : '#fffbeb', border: `1px solid ${freeDelivery ? '#bbf7d0' : '#fde68a'}`, borderRadius: '10px', padding: '10px 12px', marginBottom: '12px', fontSize: '13px', color: freeDelivery ? '#15803d' : '#92400e', fontWeight: '600', textAlign: 'center' }}>
+                        {deliveryHint}
+                      </div>
+                    )}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '12px' }}>
+                      <span style={{ fontWeight: 'bold', color: '#374151', fontSize: '18px' }}>Total:</span>
+                      <span style={{ fontWeight: 'bold', color: '#db2777', fontSize: '20px' }}>{total.toFixed(0)} Tk</span>
+                    </div>
+                    <button onClick={() => { if (officeOpen) { setShowCart(false); setShowOrder(true); } }} style={{ width: '100%', background: officeOpen ? '#db2777' : '#9ca3af', color: 'white', border: 'none', borderRadius: '12px', padding: '14px', fontSize: '18px', fontWeight: 'bold', cursor: officeOpen ? 'pointer' : 'not-allowed' }}>{officeOpen ? 'অর্ডার করুন' : '🔴 অফিস বন্ধ'}</button>
+                  </div>
+                </>
+              )}
+            </>
           )}
         </div>
       </div>
@@ -2230,22 +2270,17 @@ const handlePageSelect = (page) => {
        if (!savedPhone || !localStorage.getItem('customer_token')) {
       return <CustomerAuth onSuccess={(data) => { localStorage.setItem('customer_phone', data.phone); localStorage.setItem('customer_name', data.name); localStorage.setItem('customer_district', data.district); localStorage.setItem('customer_upazila', data.upazila); setShowOrder(true); }} />;
     }
-    return <OrderForm cart={cart} branch={branch} total={total} onBack={() => setShowOrder(false)} onSuccess={(id, phone) => { setOrderId(id); setShowOrder(false); setCart([]); setShowCart(false); if (onOrderSuccess) onOrderSuccess(id, phone); }} />;
-  }
-
-if (orderId) {
-    return (
-      <div style={{ minHeight: '100vh', background: '#fdf2f8', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}>
-        <div style={{ background: 'white', borderRadius: '20px', boxShadow: '0 4px 20px rgba(219,39,119,0.15)', padding: '32px', maxWidth: '400px', width: '100%', textAlign: 'center' }}>
-          <div style={{ fontSize: '64px', marginBottom: '16px' }}>🎉</div>
-          <h2 style={{ fontSize: '24px', fontWeight: 'bold', color: '#db2777', marginBottom: '8px' }}>অর্ডার সফল!</h2>
-          <p style={{ fontSize: '32px', fontWeight: 'bold', color: '#db2777', marginBottom: '24px' }}>#{orderId}</p>
-          <button onClick={() => { setOrderId(null); setShowCart(false); }} style={{ width: '100%', background: '#db2777', color: 'white', border: 'none', borderRadius: '12px', padding: '14px', fontSize: '18px', fontWeight: 'bold', cursor: 'pointer' }}>আবার কেনাকাটা করুন</button>
+        return (
+      <div className="sm-form-overlay">
+        <div className="sm-form-sheet">
+          <OrderForm cart={cart} branch={branch} total={total} onBack={() => setShowOrder(false)} onSuccess={(id, phone) => { setOrderId(id); setShowOrder(false); setCart([]); setShowCart(false); if (onOrderSuccess) onOrderSuccess(id, phone); }} />
         </div>
       </div>
     );
+    }
+  if (orderId) {
+    return <OrderSuccessScreen orderId={orderId} onDone={() => { setOrderId(null); setShowCart(false); }} />;
   }
-
   return (
     <div className="pb-40">
       {selectedProduct && (

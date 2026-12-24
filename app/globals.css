@@ -121,3 +121,14 @@ input[type="number"] {
   -moz-appearance: textfield;
   appearance: textfield;
 }
+/* ঝুড়ি আর Order List: ল্যাপটপ আর মোবাইল দুটোতেই ফুল পেজ */
+.sm-overlay { position: fixed; inset: 0; z-index: 9999; background: #fff; overscroll-behavior: contain; }
+.sm-sheet { position: relative; display: flex; flex-direction: column; overflow: hidden; background: #fff; width: 100%; height: 100%; }
+
+/* অর্ডার ফর্ম: শুধু ল্যাপটপে ফুল পেজ। মোবাইলে এই ক্লাসগুলোর কোনো প্রভাব নেই, তাই মোবাইল আগের মতোই */
+@media (min-width: 768px) {
+  .sm-form-overlay { position: fixed; inset: 0; z-index: 9999; background: #fdf2f8; overflow-y: auto; overscroll-behavior: contain; }
+  .sm-form-sheet { width: 100%; min-height: 100%; }
+  .sm-form-sheet > div { min-height: 100vh !important; }
+  .sm-form-sheet > div > :first-child { position: sticky; top: 0; z-index: 5; }
+}

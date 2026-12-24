@@ -1055,7 +1055,7 @@ function handleLogout() { supabase.auth.signOut({ scope: 'local' }); setRole(nul
     }}
   />
 )}
- {!currentPageId && <HeroBanner />}
+{!currentPageId && <HeroBanner branchName={selectedBranch?.name} />}
       {currentPageId && (
         <div style={{
           backgroundImage: 'linear-gradient(135deg, rgba(160,0,53,0.55) 0%, rgba(165,0,74,0.55) 50%, rgba(225,29,116,0.55) 100%), url(https://i.ibb.co.com/1JvzJ4jx/page-hiro-baner.jpg)',
