@@ -29,19 +29,45 @@ const BANNERS = {
   ],
   default: SHARED, // অন্য কোনো শাখা বা শাখা বোঝা না গেলে
 };
+const HERO_FALLBACK = "https://jthdtmqrapnfmmmeuqsw.supabase.co/storage/v1/object/public/products/hero-banner.jpg.jpg";
+
+// ছবি আগে থেকে নামানো: এই ডিভাইসে যে ছবিটা দেখাবে (মোবাইলে mobile, নইলে desktop) সেটাই নামে,
+// তাই মোবাইলে অকারণে ল্যাপটপের বড় ছবি নামে না। সব ট্যাবের স্লাইডই নামে, চলতি ট্যাব আগে।
+const preloaded = new Set();
+const keepAlive = [];
+function preloadUrl(url) {
+  if (!url || preloaded.has(url)) return;
+  preloaded.add(url);
+  const img = new Image();
+  img.src = url;
+  keepAlive.push(img);
+}
+function preloadAll(firstName) {
+  if (typeof window === 'undefined') return;
+  const mobile = window.matchMedia('(max-width: 767px)').matches;
+  const pick = (s) => (mobile ? s.mobile || s.desktop : s.desktop);
+  (BANNERS[firstName] || BANNERS.default).forEach((s) => preloadUrl(pick(s)));
+  Object.keys(BANNERS).forEach((k) => BANNERS[k].forEach((s) => preloadUrl(pick(s))));
+}
+// পাতা খোলার সঙ্গে সঙ্গে, শাখার তথ্য আসার আগেই নামানো শুরু
+if (typeof window !== 'undefined') preloadAll();
 
 export default function HeroBanner({ branchName }) {
   const banners = BANNERS[branchName] || BANNERS.default;
   const count = banners.length;
   const [currentIndex, setCurrentIndex] = useState(0);
+  const [failed, setFailed] = useState({});
+
+  useEffect(() => {
+    preloadAll(branchName);
+  }, [branchName]);
 
   // ট্যাব বদলালে প্রথম স্লাইড থেকে শুরু
   useEffect(() => {
     setCurrentIndex(0);
   }, [branchName]);
 
-  // স্বয়ংক্রিয় স্লাইড: যেকোনো ভাবে স্লাইড বদলালেই ৯ সেকেন্ডের গণনা নতুন করে শুরু হয়,
-  // তাই কাস্টমার অ্যারো চাপার পর সঙ্গে সঙ্গে আবার নিজে নিজে সরে যায় না
+  // স্বয়ংক্রিয় স্লাইড: যেকোনোভাবে স্লাইড বদলালে ৯ সেকেন্ডের গণনা নতুন করে শুরু
   useEffect(() => {
     if (count <= 1) return;
     const timer = setTimeout(() => {
@@ -51,10 +77,7 @@ export default function HeroBanner({ branchName }) {
   }, [currentIndex, count, branchName]);
 
   const go = (step) => setCurrentIndex((i) => (i + step + count) % count);
-
-  // ট্যাব বদলের মুহূর্তে পুরনো সংখ্যা নতুন তালিকার বাইরে গেলে সামলানো
   const safeIndex = currentIndex < count ? currentIndex : 0;
-  const current = banners[safeIndex] || banners[0];
 
   const arrowClass =
     'absolute top-1/2 transform -translate-y-1/2 z-10 flex items-center justify-center rounded-full ' +
@@ -62,36 +85,35 @@ export default function HeroBanner({ branchName }) {
     'transition-colors select-none';
 
   return (
-    <div className="w-full bg-white overflow-hidden box-border">
-      <div className="w-full aspect-[11/5] md:aspect-[18/5] overflow-hidden bg-white relative group">
-        <picture key={`${branchName}-${safeIndex}`}>
-          {current.mobile && <source media="(max-width: 767px)" srcSet={current.mobile} />}
-          <img
-            src={current.desktop}
-            alt={`Sohel Mart Banner ${safeIndex + 1}`}
-            className="w-full h-full object-cover transition-opacity duration-700 ease-in-out"
-            onError={(e) => {
-              e.currentTarget.src = "https://jthdtmqrapnfmmmeuqsw.supabase.co/storage/v1/object/public/products/hero-banner.jpg.jpg";
-            }}
-          />
-        </picture>
+    <div className="w-full bg-[#2b091c] overflow-hidden box-border">
+      {/* বক্সের মাপ ঠিক থাকে, ছবি আসার আগে গাঢ় রঙ দেখায়, সাদা নয় */}
+      <div className="w-full aspect-[11/5] md:aspect-[18/5] overflow-hidden bg-[#2b091c] relative group">
+        {banners.map((b, i) => {
+          const k = `${branchName}:${i}`;
+          const bad = !!failed[k];
+          const active = i === safeIndex;
+          return (
+            <picture
+              key={k}
+              aria-hidden={!active}
+              className={`absolute inset-0 transition-opacity duration-700 ease-in-out ${active ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
+            >
+              {!bad && b.mobile && <source media="(max-width: 767px)" srcSet={b.mobile} />}
+              <img
+                src={bad ? HERO_FALLBACK : b.desktop}
+                alt={`Sohel Mart Banner ${i + 1}`}
+                loading="eager"
+                className="w-full h-full object-cover"
+                onError={() => setFailed((f) => (f[k] ? f : { ...f, [k]: true }))}
+              />
+            </picture>
+          );
+        })}
 
         {count > 1 && (
           <>
-            <button
-              onClick={() => go(-1)}
-              aria-label="আগের ব্যানার"
-              className={`${arrowClass} left-2 md:left-3`}
-            >
-              ‹
-            </button>
-            <button
-              onClick={() => go(1)}
-              aria-label="পরের ব্যানার"
-              className={`${arrowClass} right-2 md:right-3`}
-            >
-              ›
-            </button>
+            <button onClick={() => go(-1)} aria-label="আগের ব্যানার" className={`${arrowClass} left-2 md:left-3`}>‹</button>
+            <button onClick={() => go(1)} aria-label="পরের ব্যানার" className={`${arrowClass} right-2 md:right-3`}>›</button>
 
             <div className="absolute bottom-3 left-1/2 transform -translate-x-1/2 flex gap-1.5 z-10">
               {banners.map((_, index) => (

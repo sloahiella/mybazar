@@ -1043,7 +1043,7 @@ function handleLogout() { supabase.auth.signOut({ scope: 'local' }); setRole(nul
           else { setShowCustomerAuth(true); }
         }}
       />
-{!currentPageId ? (
+{!currentPageId && (
   <div style={{ position: 'relative' }}>
     <HeroBanner branchName={selectedBranch?.name} />
     {!(cartOpen || orderFormOpen) && (
@@ -1060,19 +1060,6 @@ function handleLogout() { supabase.auth.signOut({ scope: 'local' }); setRole(nul
       />
     )}
   </div>
-) : (
-  !(cartOpen || orderFormOpen) && (
-    <BranchTabs
-      branches={branches}
-      selectedId={selectedBranch?.id}
-      canReorder={role === 'admin'}
-      onSaved={fetchBranches}
-      onSelect={(b: any) => {
-        if (String(b.id) === String(selectedBranch?.id)) return;
-        window.location.href = '/?tab=' + b.id;
-      }}
-    />
-  )
 )}
       {currentPageId && (
         <div style={{

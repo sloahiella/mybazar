@@ -119,11 +119,12 @@ export default function BranchTabs({
   }
 
   if (items.length < 2) return null
+if (!overlay) return null
 
   // overlay: ব্যানারের একদম ওপরের কিনারায় ঝুলে থাকে (top: 10px), নিজে কোনো জায়গা নেয় না।
   // বাইরের ফাঁকা অংশ ক্লিক আটকায় না, শুধু পিলের ভেতরটা সাড়া দেয়
   const wrapStyle: any = overlay
-    ? { position: 'absolute', top: '10px', left: 0, right: 0, zIndex: 5, display: 'flex', justifyContent: 'center', padding: '0 8px', pointerEvents: 'none' }
+    ? { position: 'absolute', top: '6px', left: 0, right: 0, zIndex: 5, display: 'flex', justifyContent: 'center', padding: '0 8px', pointerEvents: 'none' }
     : { display: 'flex', justifyContent: 'center', padding: '8px 8px 4px' }
 
   return (
@@ -155,10 +156,10 @@ export default function BranchTabs({
               onClick={() => { if (justDragged.current) return; onSelect(b) }}
               aria-pressed={on}
               style={{
-                flexShrink: 0, padding: '6px 14px', borderRadius: '999px', border: 'none',
+                flexShrink: 0, padding: '5px 12px', borderRadius: '999px', border: 'none',
                 background: on ? PINK : 'transparent',
                 color: on ? 'white' : 'rgba(255,255,255,0.88)',
-                fontSize: '13px', fontWeight: 600,
+                fontSize: '12px', fontWeight: 600,
                 cursor: canReorder ? (isDrag ? 'grabbing' : 'grab') : 'pointer',
                 touchAction: canReorder ? 'none' : 'auto',
                 userSelect: 'none', WebkitUserSelect: 'none',
