@@ -31,6 +31,7 @@ const BANNERS = {
 
 export default function HeroBanner({ branchName }) {
   const banners = BANNERS[branchName] || BANNERS.default;
+  const count = banners.length;
   const [currentIndex, setCurrentIndex] = useState(0);
 
   // ট্যাব বদলালে প্রথম স্লাইড থেকে শুরু
@@ -38,24 +39,35 @@ export default function HeroBanner({ branchName }) {
     setCurrentIndex(0);
   }, [branchName]);
 
+  // স্বয়ংক্রিয় স্লাইড: যেকোনো ভাবে স্লাইড বদলালেই ৯ সেকেন্ডের গণনা নতুন করে শুরু হয়,
+  // তাই কাস্টমার অ্যারো চাপার পর সঙ্গে সঙ্গে আবার নিজে নিজে সরে যায় না
   useEffect(() => {
-    if (banners.length <= 1) return;
-    const timer = setInterval(() => {
-      setCurrentIndex((prevIndex) => (prevIndex + 1) % banners.length);
+    if (count <= 1) return;
+    const timer = setTimeout(() => {
+      setCurrentIndex((i) => (i + 1) % count);
     }, 9000);
-    return () => clearInterval(timer);
-  }, [banners]);
+    return () => clearTimeout(timer);
+  }, [currentIndex, count, branchName]);
 
-  const current = banners[currentIndex] || banners[0];
+  const go = (step) => setCurrentIndex((i) => (i + step + count) % count);
+
+  // ট্যাব বদলের মুহূর্তে পুরনো সংখ্যা নতুন তালিকার বাইরে গেলে সামলানো
+  const safeIndex = currentIndex < count ? currentIndex : 0;
+  const current = banners[safeIndex] || banners[0];
+
+  const arrowClass =
+    'absolute top-1/2 transform -translate-y-1/2 z-10 flex items-center justify-center rounded-full ' +
+    'h-8 w-8 md:h-10 md:w-10 bg-black/35 hover:bg-black/55 text-white text-2xl leading-none ' +
+    'transition-colors select-none';
 
   return (
     <div className="w-full bg-white overflow-hidden box-border">
       <div className="w-full aspect-[11/5] md:aspect-[18/5] overflow-hidden bg-white relative group">
-        <picture key={`${branchName}-${currentIndex}`}>
+        <picture key={`${branchName}-${safeIndex}`}>
           {current.mobile && <source media="(max-width: 767px)" srcSet={current.mobile} />}
           <img
             src={current.desktop}
-            alt={`Sohel Mart Banner ${currentIndex + 1}`}
+            alt={`Sohel Mart Banner ${safeIndex + 1}`}
             className="w-full h-full object-cover transition-opacity duration-700 ease-in-out"
             onError={(e) => {
               e.currentTarget.src = "https://jthdtmqrapnfmmmeuqsw.supabase.co/storage/v1/object/public/products/hero-banner.jpg.jpg";
@@ -63,18 +75,36 @@ export default function HeroBanner({ branchName }) {
           />
         </picture>
 
-        {banners.length > 1 && (
-          <div className="absolute bottom-3 left-1/2 transform -translate-x-1/2 flex gap-1.5 z-10">
-            {banners.map((_, index) => (
-              <button
-                key={index}
-                onClick={() => setCurrentIndex(index)}
-                className={`h-1.5 rounded-full transition-all duration-300 ${
-                  currentIndex === index ? 'w-3.5 bg-pink-600' : 'w-1.5 bg-white/60'
-                }`}
-              />
-            ))}
-          </div>
+        {count > 1 && (
+          <>
+            <button
+              onClick={() => go(-1)}
+              aria-label="আগের ব্যানার"
+              className={`${arrowClass} left-2 md:left-3`}
+            >
+              ‹
+            </button>
+            <button
+              onClick={() => go(1)}
+              aria-label="পরের ব্যানার"
+              className={`${arrowClass} right-2 md:right-3`}
+            >
+              ›
+            </button>
+
+            <div className="absolute bottom-3 left-1/2 transform -translate-x-1/2 flex gap-1.5 z-10">
+              {banners.map((_, index) => (
+                <button
+                  key={index}
+                  onClick={() => setCurrentIndex(index)}
+                  aria-label={`ব্যানার ${index + 1}`}
+                  className={`h-1.5 rounded-full transition-all duration-300 ${
+                    safeIndex === index ? 'w-3.5 bg-pink-600' : 'w-1.5 bg-white/60'
+                  }`}
+                />
+              ))}
+            </div>
+          </>
         )}
       </div>
     </div>

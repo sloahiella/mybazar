@@ -16,12 +16,14 @@ export default function BranchTabs({
   onSelect,
   canReorder = false,
   onSaved,
+  overlay = false,
 }: {
   branches: any[]
   selectedId: number | string | null | undefined
   onSelect: (b: any) => void
   canReorder?: boolean
   onSaved?: () => void
+  overlay?: boolean
 }) {
   const [items, setItems] = useState<any[]>(() => sortList(branches))
   const [dragId, setDragId] = useState<number | null>(null)
@@ -118,9 +120,27 @@ export default function BranchTabs({
 
   if (items.length < 2) return null
 
+  // overlay: ব্যানারের একদম ওপরের কিনারায় ঝুলে থাকে (top: 10px), নিজে কোনো জায়গা নেয় না।
+  // বাইরের ফাঁকা অংশ ক্লিক আটকায় না, শুধু পিলের ভেতরটা সাড়া দেয়
+  const wrapStyle: any = overlay
+    ? { position: 'absolute', top: '10px', left: 0, right: 0, zIndex: 5, display: 'flex', justifyContent: 'center', padding: '0 8px', pointerEvents: 'none' }
+    : { display: 'flex', justifyContent: 'center', padding: '8px 8px 4px' }
+
   return (
-    <div style={{ padding: '10px 12px 4px' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', width: 'max-content', maxWidth: '100%', margin: '0 auto', overflowX: 'auto', WebkitOverflowScrolling: 'touch', scrollbarWidth: 'none' }}>
+    <div style={wrapStyle}>
+      <div
+        style={{
+          display: 'flex', alignItems: 'center', gap: '4px',
+          width: 'max-content', maxWidth: '100%', padding: '4px',
+          borderRadius: '999px',
+          background: 'rgba(17,24,39,0.75)',
+          backdropFilter: 'blur(6px)',
+          WebkitBackdropFilter: 'blur(6px)',
+          boxShadow: '0 2px 10px rgba(0,0,0,0.25)',
+          overflowX: 'auto', WebkitOverflowScrolling: 'touch', scrollbarWidth: 'none',
+          pointerEvents: 'auto',
+        }}
+      >
         {items.map(b => {
           const on = String(b.id) === String(selectedId)
           const isDrag = dragId === b.id
@@ -135,17 +155,17 @@ export default function BranchTabs({
               onClick={() => { if (justDragged.current) return; onSelect(b) }}
               aria-pressed={on}
               style={{
-                flexShrink: 0, padding: '7px 16px', borderRadius: '999px',
-                border: on ? '1px solid ' + PINK : '1px solid #fbcfe8',
-                background: on ? PINK : 'white', color: on ? 'white' : '#9d174d',
-                fontSize: '14px', fontWeight: 600,
+                flexShrink: 0, padding: '6px 14px', borderRadius: '999px', border: 'none',
+                background: on ? PINK : 'transparent',
+                color: on ? 'white' : 'rgba(255,255,255,0.88)',
+                fontSize: '13px', fontWeight: 600,
                 cursor: canReorder ? (isDrag ? 'grabbing' : 'grab') : 'pointer',
                 touchAction: canReorder ? 'none' : 'auto',
                 userSelect: 'none', WebkitUserSelect: 'none',
-                transform: isDrag ? 'scale(1.08)' : 'none',
-                boxShadow: isDrag ? '0 6px 16px rgba(219,39,119,0.35)' : '0 1px 2px rgba(0,0,0,0.06)',
+                transform: isDrag ? 'scale(1.06)' : 'none',
+                boxShadow: on ? '0 2px 8px rgba(219,39,119,0.45)' : 'none',
                 opacity: saving ? 0.7 : 1,
-                transition: isDrag ? 'none' : 'transform 0.15s, box-shadow 0.15s',
+                transition: isDrag ? 'none' : 'background 0.15s, transform 0.15s, box-shadow 0.15s',
               }}
             >
               {b.tab_label || b.name_bn || b.name}
@@ -153,11 +173,6 @@ export default function BranchTabs({
           )
         })}
       </div>
-      {canReorder && (
-        <p style={{ textAlign: 'center', fontSize: '11px', color: '#9ca3af', margin: '6px 0 0 0' }}>
-          ট্যাব চেপে ধরে টেনে ক্রম বদলান। প্রথম ট্যাবই কাস্টমারের জন্য আগে খোলে। (শুধু অ্যাডমিন এটা দেখে)
-        </p>
-      )}
     </div>
   )
 }
