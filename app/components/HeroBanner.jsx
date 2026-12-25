@@ -18,7 +18,8 @@ const SHARED = [
 
 const BANNERS = {
     fashion: [
-    { desktop: "https://i.ibb.co.com/NnyC6YQk/LAPTOP-SIZ.jpg" }, // মোবাইলের ছবি বানালে এখানে mobile: "লিংক" যোগ করুন
+   { desktop: "https://i.ibb.co.com/NnyC6YQk/LAPTOP-SIZ.jpg" }, // মোবাইলের ছবি বানালে এখানে mobile: "লিংক" যোগ করুন
+    { desktop: "https://i.ibb.co.com/HwDW2Gr/Men-s-Pants.png" },
   ],
   lalmohan: SHARED, // মুদি ও সবজি ট্যাবের স্লাইড
   dhaka: [
